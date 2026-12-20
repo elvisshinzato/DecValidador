@@ -33,7 +33,7 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 ANS = "http://www.ans.gov.br/padroes/tiss/schemas"
 ET.register_namespace("ans", ANS)
-VERSAO_PROGRAMA = "1.6.1"
+VERSAO_PROGRAMA = "1.6.2"
 VERSOES = ["4.03.00", "4.02.00", "4.01.00", "4.00.01", "3.05.00", "3.04.01", "3.03.01"]
 
 URL_RELEASES_GITHUB = ("https://api.github.com/repos/elvisshinzato/"
@@ -4986,13 +4986,15 @@ def ler_arquivo(caminho):
 
 
 # ---------------------------------------------------------------- janela ----
-def gerar_pdf_guias(texto, caminho):
+def gerar_pdf_guias(texto, caminho, indice=None):
     """PDF nos modelos oficiais de impressão TISS (ANS): campos
     numerados em caixas, como nos exemplos — Guia de Consulta,
     SP/SADT, Anexo de Outras Despesas e Honorário Individual."""
     root = ET.fromstring(texto.encode("iso-8859-1", "replace"))
     registro_ans = texto_de(root, "registroANS") or ""
     guias = [e for e in root.iter() if local(e.tag) in TIPOS_GUIA]
+    if indice is not None:
+        guias = guias[indice:indice + 1]
 
     def v(guia, *nomes):
         for nome in nomes:
@@ -6727,7 +6729,32 @@ def janela(caminho_inicial=None):
                 f"PDF gerado com {n} página(s):\n{caminho}")
         botao(quadro_botoes_guias, "🖨 Gerar PDF das guias",
               gerar_pdf, AZUL, "#ffffff", True,
-              largura_fixa=220, altura_fixa=36).pack(side="left")
+              largura_fixa=220, altura_fixa=36).pack(side="left", padx=(0, 8))
+        def imprimir_selecionada():
+            sel = lista.selection()
+            if not sel:
+                messagebox.showinfo("DecValidador",
+                                    "Selecione a guia a imprimir.")
+                return
+            indice = lista.index(sel[0])
+            numero = texto_de(guias[indice], "numeroGuiaPrestador") or indice + 1
+            import os, tempfile
+            caminho = os.path.join(
+                tempfile.gettempdir(), f"guia-{numero}.pdf")
+            try:
+                gerar_pdf_guias(texto_editor(), caminho, indice=indice)
+                os.startfile(caminho)  # preview no leitor de PDF
+            except Exception as e:
+                messagebox.showerror(
+                    "DecValidador",
+                    f"Não consegui abrir o preview: {e}\nPDF em {caminho}")
+                return
+            status.configure(
+                text=f"Preview da guia {numero} aberto — no leitor de "
+                     "PDF, clique em Imprimir e escolha a impressora.")
+        botao(quadro_botoes_guias, "🖨 Imprimir guia selecionada",
+              imprimir_selecionada, VERDE, "#ffffff", True,
+              largura_fixa=250, altura_fixa=36).pack(side="left")
         tk.Label(janela_guias,
                  text=f"{len(guias)} guia(s) · total {fmt_brl(total)}",
                  font=("Segoe UI", 11, "bold"), fg=AZUL, bg=FUNDO,
