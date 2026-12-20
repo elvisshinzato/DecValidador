@@ -33,7 +33,7 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 ANS = "http://www.ans.gov.br/padroes/tiss/schemas"
 ET.register_namespace("ans", ANS)
-VERSAO_PROGRAMA = "1.4.8"
+VERSAO_PROGRAMA = "1.4.9"
 VERSOES = ["4.03.00", "4.02.00", "4.01.00", "4.00.01", "3.05.00", "3.04.01", "3.03.01"]
 
 URL_RELEASES_GITHUB = ("https://api.github.com/repos/elvisshinzato/"
@@ -4692,27 +4692,35 @@ def aplicar_acao(texto, acao, versao_destino="4.03.00"):
                       f"({len(ajustes)} guia(s), {fmt_brl(total)}). "
                       f"Hash recalculado: {h}")
     if acao == "ajustar_componentes_valor":
+        # Ajusta guia por guia, dentro do bloco de cada uma: fila global
+        # por campo desalinhava quando uma guia não tinha o componente.
         root = ET.fromstring(texto.encode("iso-8859-1", "replace"))
         guias = [e for e in root.iter() if local(e.tag) in TIPOS_GUIA
                  and _filho(e, "valorTotal") is not None
                  and len(_filho(e, "valorTotal"))]
-        novo = texto
-        # Ajusta de trás para frente por ocorrência de cada campo: como
-        # os valores mudam de tamanho, usa função com fila por campo.
-        filas = {}
-        for guia in guias:
-            esperado_comp = componentes_esperados(guia)
-            for campo_comp, valor in esperado_comp.items():
-                filas.setdefault(campo_comp, []).append(valor)
-            filas.setdefault("valorTotalGeral", []).append(
-                sum(esperado_comp.values(), Decimal("0")))
-        for campo_comp, valores in filas.items():
-            fila = iter(valores)
-            novo = re.sub(
-                r"(<(?:\w+:)?" + campo_comp + r"(?:\s[^>]*)?>)[^<]*"
-                r"(</(?:\w+:)?" + campo_comp + r">)",
-                lambda m, f=fila: m.group(1) + fmt_valor_xml(next(f)) + m.group(2),
-                novo)
+        esperados = [componentes_esperados(g) for g in guias]
+        indice = [0]
+        def ajustar_guia(m):
+            if indice[0] >= len(esperados):
+                return m.group(0)
+            esperado_comp = esperados[indice[0]]
+            indice[0] += 1
+            bloco = m.group(0)
+            valores = dict(esperado_comp)
+            valores["valorTotalGeral"] = sum(
+                esperado_comp.values(), Decimal("0"))
+            for campo_comp, valor in valores.items():
+                bloco = re.sub(
+                    r"(<(?:\w+:)?" + campo_comp + r"(?:\s[^>]*)?>)[^<]*"
+                    r"(</(?:\w+:)?" + campo_comp + r">)",
+                    lambda mm, v=valor: mm.group(1) + fmt_valor_xml(v) + mm.group(2),
+                    bloco, count=1)
+            return bloco
+        padrao_guias = "|".join(TIPOS_GUIA)
+        novo = re.sub(
+            r"<(?:\w+:)?(?:" + padrao_guias + r")(?:\s[^>]*)?>.*?"
+            r"</(?:\w+:)?(?:" + padrao_guias + r")>",
+            ajustar_guia, texto, flags=re.DOTALL)
         novo, h = _recalcular_hash_texto(novo)
         return novo, ("Componentes do valorTotal e valorTotalGeral "
                       f"ajustados para as somas reais. Hash recalculado: {h}")
