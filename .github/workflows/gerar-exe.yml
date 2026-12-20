@@ -1,0 +1,33 @@
+name: Gerar DecValidador.exe
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  gerar-exe:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Instalar PyInstaller
+        run: python -m pip install --upgrade pyinstaller
+      - name: Gerar executável
+        run: python -m PyInstaller --onefile --windowed --name DecValidador decvalidador.py
+      - name: Anexar na release
+        if: github.event_name == 'release'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/DecValidador.exe
+      - name: Guardar como artefato
+        if: github.event_name != 'release'
+        uses: actions/upload-artifact@v4
+        with:
+          name: DecValidador-exe
+          path: dist/DecValidador.exe
