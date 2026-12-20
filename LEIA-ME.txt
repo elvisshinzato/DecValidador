@@ -1,4 +1,4 @@
-DECVALIDADOR 1.3.1
+DECVALIDADOR 1.3.2
 ==================
 
 À esquerda fica o resumo do
@@ -10,15 +10,15 @@ converter), explicados abaixo.
 
 Desenvolvido por DecMed. Suporte: elvisshinzato@gmail.com — o botão
 "Suporte" no canto superior direito da tela abre um e-mail para esse
-endereço com o assunto "Suporte DecValidador 1.3.1" já preenchido.
+endereço com o assunto "Suporte DecValidador 1.3.2" já preenchido.
 Se o programa de e-mail não abrir, o endereço aparece na barra de
 status (e fica copiado) para colar onde quiser.
 
-NOVO NA 1.3.1 — E-MAIL DO ADMINISTRADOR E DO SUPORTE
+NOVO NA 1.3.2 — CORREÇÃO DO E-MAIL DO ADMINISTRADOR E DO SUPORTE
 ------------------------------------------------------
 - O administrador do painel "Inscrições" e o botão "Suporte"
-  passam a usar elvisshinzato@gmail.com. Nenhuma outra regra
-  mudou.
+  passam a usar elvisshinzato@gmail.com (dois s: elvis + shinzato).
+  Nenhuma outra regra mudou.
 
 NOVO NA 1.3.0 — CONTA, INSCRIÇÃO E VALIDADE DE 1 MÊS
 ------------------------------------------------------
@@ -37,7 +37,8 @@ NOVO NA 1.3.0 — CONTA, INSCRIÇÃO E VALIDADE DE 1 MÊS
   renova sozinha; o botão "Sair" encerra. Sem internet, o
   programa aceita a última conferência válida por até 3 dias e
   avisa; depois disso, pede conexão para conferir de novo.
-- O administrador (elvisshinzato@gmail.com) vê o botão "Inscrições"
+- Os administradores (elvisshinzato@gmail.com e shiynzato@gmail.com)
+  veem o botão "Inscrições"
   no cabeçalho, com a lista de aguardando/ativos/vencidos e os
   botões Aprovar (1 mês), Recusar, Bloquear e Prorrogar 30 dias.
 
