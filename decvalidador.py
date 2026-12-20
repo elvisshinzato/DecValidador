@@ -33,7 +33,7 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 ANS = "http://www.ans.gov.br/padroes/tiss/schemas"
 ET.register_namespace("ans", ANS)
-VERSAO_PROGRAMA = "1.3.0"
+VERSAO_PROGRAMA = "1.3.1"
 VERSOES = ["4.03.00", "4.02.00", "4.01.00", "4.00.01", "3.05.00", "3.04.01", "3.03.01"]
 
 URL_RELEASES_GITHUB = ("https://api.github.com/repos/elvisshinzato/"
@@ -88,7 +88,7 @@ def verificar_atualizacao_release(dados=None, versao_atual=None):
 # administrador nunca vai no programa.
 SUPABASE_URL = "https://yalfcfapyyxiaifedvgn.supabase.co"
 SUPABASE_CHAVE_PUBLICA = "sb_publishable_wTMlQqcWvRPBTUY_2ao1tw_W2E0_pIH"
-EMAIL_ADMINISTRADOR = "shiynzato@gmail.com"
+EMAIL_ADMINISTRADOR = "elvisshinzato@gmail.com"
 TOLERANCIA_SEM_INTERNET_DIAS = 3
 
 
@@ -5060,7 +5060,7 @@ def janela(caminho_inicial=None):
 
     # Crédito + suporte no canto direito do cabeçalho (# 20/12/2026): posição fixa, fonte pequena, sem empurrar o resto.
     def abrir_suporte():
-        email = "shiynzato@gmail.com"
+        email = "elvisshinzato@gmail.com"
         assunto = f"Suporte DecValidador {VERSAO_PROGRAMA}"
         try:
             import urllib.parse
