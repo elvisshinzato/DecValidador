@@ -1,4 +1,4 @@
-DECVALIDADOR 1.3.0
+DECVALIDADOR 1.3.1
 ==================
 
 À esquerda fica o resumo do
@@ -8,11 +8,17 @@ fazer. As exceções são o nome do elemento da versão, o zero à
 esquerda de código de tabela e o sequencialItem (ao abrir e ao
 converter), explicados abaixo.
 
-Desenvolvido por DecMed. Suporte: shiynzato@gmail.com — o botão
+Desenvolvido por DecMed. Suporte: elvisshinzato@gmail.com — o botão
 "Suporte" no canto superior direito da tela abre um e-mail para esse
-endereço com o assunto "Suporte DecValidador 1.3.0" já preenchido.
+endereço com o assunto "Suporte DecValidador 1.3.1" já preenchido.
 Se o programa de e-mail não abrir, o endereço aparece na barra de
 status (e fica copiado) para colar onde quiser.
+
+NOVO NA 1.3.1 — E-MAIL DO ADMINISTRADOR E DO SUPORTE
+------------------------------------------------------
+- O administrador do painel "Inscrições" e o botão "Suporte"
+  passam a usar elvisshinzato@gmail.com. Nenhuma outra regra
+  mudou.
 
 NOVO NA 1.3.0 — CONTA, INSCRIÇÃO E VALIDADE DE 1 MÊS
 ------------------------------------------------------
@@ -31,7 +37,7 @@ NOVO NA 1.3.0 — CONTA, INSCRIÇÃO E VALIDADE DE 1 MÊS
   renova sozinha; o botão "Sair" encerra. Sem internet, o
   programa aceita a última conferência válida por até 3 dias e
   avisa; depois disso, pede conexão para conferir de novo.
-- O administrador (shiynzato@gmail.com) vê o botão "Inscrições"
+- O administrador (elvisshinzato@gmail.com) vê o botão "Inscrições"
   no cabeçalho, com a lista de aguardando/ativos/vencidos e os
   botões Aprovar (1 mês), Recusar, Bloquear e Prorrogar 30 dias.
 
@@ -85,7 +91,7 @@ NOVO NA 1.2.5 — SEQUENCIALITEM AUTOMÁTICO NA CONVERSÃO E SUPORTE
   nada é inserido.
 - No canto superior direito da tela: "Desenvolvido por DecMed" em
   fonte pequena e o botão "Suporte", que abre e-mail para
-  shiynzato@gmail.com com assunto pré-preenchido. Posição fixa, sem
+  elvisshinzato@gmail.com com assunto pré-preenchido. Posição fixa, sem
   empurrar nem quebrar o layout da tela.
 
 NOVO NA 1.2.4 — EXPLICAÇÃO EM CADA ERRO E MENSAGEM SEM CORTAR
