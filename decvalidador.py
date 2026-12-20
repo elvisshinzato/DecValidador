@@ -33,7 +33,7 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 ANS = "http://www.ans.gov.br/padroes/tiss/schemas"
 ET.register_namespace("ans", ANS)
-VERSAO_PROGRAMA = "1.4.2"
+VERSAO_PROGRAMA = "1.4.3"
 VERSOES = ["4.03.00", "4.02.00", "4.01.00", "4.00.01", "3.05.00", "3.04.01", "3.03.01"]
 
 URL_RELEASES_GITHUB = ("https://api.github.com/repos/elvisshinzato/"
@@ -3814,6 +3814,22 @@ def _remover_campo(texto, campo):
     return novo, n
 
 
+def _remover_nome_contratado_executante(texto):
+    """nomeContratado dentro de contratadoExecutante não existe na
+    versão 4: remove direto, sem perguntar (regra de Elvis). O nome
+    fica preservado em nomeContratadoSolicitante."""
+    total = 0
+    def limpar(m):
+        nonlocal total
+        bloco, n = _remover_campo(m.group(0), "nomeContratado")
+        total += n
+        return bloco
+    novo = re.sub(
+        r"<(?:\w+:)?contratadoExecutante(?:\s[^>]*)?>.*?</(?:\w+:)?contratadoExecutante>",
+        limpar, texto, flags=re.DOTALL)
+    return novo, total
+
+
 def _inserir_regime(texto, valor="01", limite=None):
     p = prefixo(texto)
     inseridos = 0
@@ -3982,6 +3998,7 @@ def analisar_com_normalizacao(texto, versao_destino="4.03.00", nome="",
     # nomeBeneficiario saiu na versão 4 (LGPD): remove direto, sem
     # perguntar nem virar erro; só informa (regra de Elvis, 20/12/2026).
     info_nome = None
+    info_exec = None
     if versao_validando.startswith("4."):
         novo, n_nome = _remover_campo(novo, "nomeBeneficiario")
         if n_nome:
@@ -3997,6 +4014,19 @@ def analisar_com_normalizacao(texto, versao_destino="4.03.00", nome="",
                 "nome removido não volta.",
                 None, "", "nomeBeneficiario",
                 linha=None, campo="nomeBeneficiario")
+    if versao_validando.startswith("4."):
+        novo, n_exec = _remover_nome_contratado_executante(novo)
+        if n_exec:
+            novo, h = _recalcular_hash_texto(novo)
+            info_exec = problema(
+                "info",
+                f"Informação: removidos {n_exec} nomeContratado do "
+                f"contratadoExecutante automaticamente — o campo não "
+                f"existe na versão {versao_validando}; o nome fica em "
+                f"nomeContratadoSolicitante. Hash recalculado: {h}. "
+                "A alteração está só no editor até você salvar.",
+                None, "", "nomeContratado",
+                linha=None, campo="nomeContratado")
     novo, info_zero = normalizar_zeros_dominio(novo)
     # sequencialItem faltante/repetido/fora de ordem: corrige já ao
     # abrir/analisar (e também na conversão), sem perguntar, porque é
@@ -4017,7 +4047,7 @@ def analisar_com_normalizacao(texto, versao_destino="4.03.00", nome="",
             campo="sequencialItem")
     resumo, problemas = analisar(novo, versao_destino, nome, tamanho,
                                  versao_validacao=versao_validacao)
-    infos = [i for i in (info, info_nome, info_zero, info_seq) if i]
+    infos = [i for i in (info, info_nome, info_exec, info_zero, info_seq) if i]
     if infos:
         problemas = ordenar_problemas(infos + problemas)
     return novo, resumo, problemas
@@ -4617,11 +4647,13 @@ def aplicar_acao(texto, acao, versao_destino="4.03.00"):
                 descricoes.append(
                     f"removidos {n} nomeBeneficiario (não existe na "
                     "versão 4, LGPD)")
+        if versao_destino.startswith("4."):
+            novo, n = _remover_nome_contratado_executante(novo)
+            if n:
+                descricoes.append(
+                    f"removidos {n} nomeContratado do executante "
+                    "(não existe na versão 4)")
         if versao_destino >= "4.03":
-            for campo in ("nomeContratado",):
-                novo, n = _remover_campo(novo, campo)
-                if n:
-                    descricoes.append(f"removidos {n} {campo}")
             # regime só onde falta
             novo, n = _inserir_regime(novo)
             if n:
