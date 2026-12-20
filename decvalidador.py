@@ -33,7 +33,7 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 ANS = "http://www.ans.gov.br/padroes/tiss/schemas"
 ET.register_namespace("ans", ANS)
-VERSAO_PROGRAMA = "1.4.1"
+VERSAO_PROGRAMA = "1.4.2"
 VERSOES = ["4.03.00", "4.02.00", "4.01.00", "4.00.01", "3.05.00", "3.04.01", "3.03.01"]
 
 URL_RELEASES_GITHUB = ("https://api.github.com/repos/elvisshinzato/"
@@ -3992,7 +3992,9 @@ def analisar_com_normalizacao(texto, versao_destino="4.03.00", nome="",
                 f"automaticamente — o campo não existe na versão "
                 f"{versao_validando} (LGPD). Hash recalculado: {h}. "
                 "A alteração está só no editor; o arquivo em disco "
-                "não foi alterado até você salvar.",
+                "não foi alterado até você salvar. Atenção: depois "
+                "disso não dá para voltar para a versão 3, porque o "
+                "nome removido não volta.",
                 None, "", "nomeBeneficiario",
                 linha=None, campo="nomeBeneficiario")
     novo, info_zero = normalizar_zeros_dominio(novo)
@@ -4593,6 +4595,11 @@ def aplicar_acao(texto, acao, versao_destino="4.03.00"):
                       lambda m: m.group(1) + versao_destino + m.group(2),
                       novo, count=1, flags=re.DOTALL)
         descricoes.append(f"versão alterada para {versao_destino}")
+        if versao_destino.startswith("3.") and "nomeBeneficiario" not in novo:
+            descricoes.append(
+                "ATENÇÃO: este arquivo não tem nomeBeneficiario (foi "
+                "removido na versão 4 por LGPD e não volta); na versão "
+                "3 o campo faz falta e precisará ser preenchido à mão")
         if versao_destino.startswith("4."):
             for campo, mapa in MAPEAMENTOS_CODIGO_4X.items():
                 for antigo, novo_valor in mapa.items():
