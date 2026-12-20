@@ -18,6 +18,17 @@ marcando "Add python.exe to PATH") — ou gere o executável com o
 Dentro do programa, o botão **"Verificar atualizações"** no cabeçalho avisa
 quando sair uma versão nova e baixa para você.
 
+## Conta e inscrição (1.3.0)
+
+Ao abrir, o programa pede **e-mail e senha**. Quem ainda não tem conta clica
+em **"Criar conta"**, confirma o e-mail com o **código de 6 dígitos** enviado
+para a caixa de entrada e aguarda a **validação do administrador**. Aprovada,
+a inscrição vale por **1 mês** (até o mesmo dia do mês seguinte); o cabeçalho
+mostra "Válido até DD/MM/AAAA". Vencida, a pessoa pede uma **nova inscrição**
+na mesma conta e volta para a validação. Sem internet, o programa aceita a
+última conferência válida por até **3 dias**. O administrador vê o botão
+**"Inscrições"** para aprovar, recusar, bloquear ou prorrogar.
+
 ## O que ele faz
 
 - Valida o arquivo **primeiro na versão que ele apresenta** (3.03.01 a
