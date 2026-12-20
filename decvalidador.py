@@ -33,7 +33,7 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 ANS = "http://www.ans.gov.br/padroes/tiss/schemas"
 ET.register_namespace("ans", ANS)
-VERSAO_PROGRAMA = "1.4.9"
+VERSAO_PROGRAMA = "1.5.0"
 VERSOES = ["4.03.00", "4.02.00", "4.01.00", "4.00.01", "3.05.00", "3.04.01", "3.03.01"]
 
 URL_RELEASES_GITHUB = ("https://api.github.com/repos/elvisshinzato/"
@@ -6148,11 +6148,92 @@ def janela(caminho_inicial=None):
         estado["alterado"] = True
         analisar_e_mostrar(descricao + " (ainda não salvo)")
 
+    def abrir_lista_guias():
+        """Lista das guias alinhadas em valores, como no concorrente:
+        ordem, tipo, número, valor, carteira e situação de cada guia,
+        para enxergar de relance qual guia está incoerente."""
+        texto = texto_editor()
+        if not texto.strip():
+            messagebox.showinfo("DecValidador", "Abra um arquivo primeiro.")
+            return
+        try:
+            root = ET.fromstring(texto.encode("iso-8859-1", "replace"))
+        except ET.ParseError:
+            messagebox.showerror("DecValidador", "XML inválido: corrija e recalcule.")
+            return
+        guias = [e for e in root.iter() if local(e.tag) in TIPOS_GUIA]
+        valores = somar_valores(root)["detalhe"]
+        janela_guias = tk.Toplevel(app)
+        janela_guias.title(f"DecValidador {VERSAO_PROGRAMA} — Guias do arquivo")
+        janela_guias.configure(bg=FUNDO)
+        janela_guias.geometry("980x520")
+        janela_guias.minsize(820, 380)
+        janela_guias.columnconfigure(0, weight=1)
+        janela_guias.rowconfigure(1, weight=1)
+        tk.Label(janela_guias, text="Guias do arquivo",
+                 font=("Segoe UI", 14, "bold"), fg=AZUL, bg=FUNDO,
+                 anchor="w").grid(row=0, column=0, sticky="ew",
+                                  padx=12, pady=(10, 4))
+        quadro = cartao(janela_guias)
+        quadro.grid(row=1, column=0, sticky="nsew", padx=12, pady=6)
+        quadro.columnconfigure(0, weight=1)
+        quadro.rowconfigure(0, weight=1)
+        colunas = ("ordem", "tipo", "numero", "valor", "carteira",
+                   "nome", "situacao")
+        lista = ttk.Treeview(quadro, columns=colunas, show="headings",
+                             selectmode="browse")
+        for coluna, rotulo, largura, ancora in [
+                ("ordem", "Ordem", 60, "center"),
+                ("tipo", "Tipo de guia", 130, "w"),
+                ("numero", "Número da guia", 150, "w"),
+                ("valor", "Valor total", 110, "e"),
+                ("carteira", "Número da carteira", 190, "w"),
+                ("nome", "Beneficiário", 220, "w"),
+                ("situacao", "Situação", 150, "w")]:
+            lista.heading(coluna, text=rotulo)
+            lista.column(coluna, width=largura, anchor=ancora)
+        lista.grid(row=0, column=0, sticky="nsew")
+        rolagem = tk.Scrollbar(quadro, orient="vertical",
+                               command=lista.yview)
+        rolagem.grid(row=0, column=1, sticky="ns")
+        lista.configure(yscrollcommand=rolagem.set)
+        lista.tag_configure("erro", foreground=VERMELHO,
+                            background=VERMELHO_FUNDO)
+        lista.tag_configure("ok", foreground=VERDE)
+        total = Decimal("0")
+        for i, guia in enumerate(guias):
+            detalhe = valores[i] if i < len(valores) else {}
+            valor = detalhe.get("informado")
+            if valor is None:
+                valor = detalhe.get("somado") or Decimal("0")
+            total += valor
+            numero = texto_de(guia, "numeroGuiaPrestador") or "?"
+            erros_guia = sum(
+                1 for pr in estado["problemas"]
+                if pr["nivel"] == "erro"
+                and f"[Guia: {numero}]" in pr["mensagem"])
+            divergente = bool(detalhe.get("diferenca"))
+            situacao = (f"{erros_guia} erro(s)" if erros_guia else
+                        "Valor divergente" if divergente else "OK")
+            nome = texto_de(guia, "nomeBeneficiario") or \
+                "(indisponível a partir do TISS 4.00.00)"
+            lista.insert("", "end", values=(
+                i + 1, TIPOS_GUIA[local(guia.tag)], numero,
+                fmt_brl(valor).replace("R$ ", ""),
+                texto_de(guia, "numeroCarteira") or "", nome, situacao),
+                tags=("erro" if erros_guia or divergente else "ok",))
+        tk.Label(janela_guias,
+                 text=f"{len(guias)} guia(s) · total {fmt_brl(total)}",
+                 font=("Segoe UI", 11, "bold"), fg=AZUL, bg=FUNDO,
+                 anchor="w").grid(row=2, column=0, sticky="ew",
+                                  padx=12, pady=(4, 12))
+
     for rotulo, comando, cor_fundo, cor_texto, negrito in [
         ("↻ Recalcular erros", lambda: analisar_e_mostrar(), LARANJA, "#ffffff", True),
         ("# Recalcular hash", recalcular, CARTAO, AZUL, False),
         ("⇄ Converter para a versão", converter, AZUL, "#ffffff", False),
         ("✔ Corrigir selecionado", corrigir_selecionado, LARANJA, "#ffffff", True),
+        ("☰ Lista de guias", abrir_lista_guias, AZUL, "#ffffff", False),
         ("💾 Salvar como…", salvar, VERDE, "#ffffff", True),
     ]:
         botao(botoes, rotulo, comando, cor_fundo, cor_texto, negrito).pack(
