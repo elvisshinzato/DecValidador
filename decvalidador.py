@@ -33,7 +33,7 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 ANS = "http://www.ans.gov.br/padroes/tiss/schemas"
 ET.register_namespace("ans", ANS)
-VERSAO_PROGRAMA = "1.4.4"
+VERSAO_PROGRAMA = "1.4.5"
 VERSOES = ["4.03.00", "4.02.00", "4.01.00", "4.00.01", "3.05.00", "3.04.01", "3.03.01"]
 
 URL_RELEASES_GITHUB = ("https://api.github.com/repos/elvisshinzato/"
@@ -5522,7 +5522,7 @@ def janela(caminho_inicial=None):
     mensagens.heading("nivel", text="Tipo")
     mensagens.heading("linha", text="Linha")
     mensagens.heading("mensagem", text="Mensagem")
-    mensagens.heading("correcao", text="Correção disponível")
+    mensagens.heading("correcao", text="Corrigir ▸ clique aqui")
     mensagens.column("nivel", width=58, stretch=False)
     mensagens.column("linha", width=44, stretch=False, anchor="center")
     mensagens.column("mensagem", width=548, stretch=True)
@@ -6004,6 +6004,18 @@ def janela(caminho_inicial=None):
             mostrar_dominio(pr)
             localizar(pr)
     mensagens.bind("<<TreeviewSelect>>", ao_clicar_mensagem)
+    def ao_clicar_corrigir(evento):
+        # Botão "Corrigir" do lado direito de cada mensagem, como no
+        # concorrente: clicar na coluna da direita corrige direto.
+        if mensagens.identify_column(evento.x) != "#4":
+            return
+        item = mensagens.identify_row(evento.y)
+        if not item:
+            return
+        mensagens.selection_set(item)
+        mensagens.focus(item)
+        app.after(50, corrigir_selecionado)
+    mensagens.bind("<Button-1>", ao_clicar_corrigir, add="+")
     # Duplo clique: posiciona o editor na linha do erro (rola, cursor, destaque)
     mensagens.bind("<Double-1>", ao_clicar_mensagem)
 
