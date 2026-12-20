@@ -1,4 +1,4 @@
-DECVALIDADOR 1.2.7
+DECVALIDADOR 1.3.0
 ==================
 
 À esquerda fica o resumo do
@@ -10,9 +10,30 @@ converter), explicados abaixo.
 
 Desenvolvido por DecMed. Suporte: shiynzato@gmail.com — o botão
 "Suporte" no canto superior direito da tela abre um e-mail para esse
-endereço com o assunto "Suporte DecValidador 1.2.7" já preenchido.
+endereço com o assunto "Suporte DecValidador 1.3.0" já preenchido.
 Se o programa de e-mail não abrir, o endereço aparece na barra de
 status (e fica copiado) para colar onde quiser.
+
+NOVO NA 1.3.0 — CONTA, INSCRIÇÃO E VALIDADE DE 1 MÊS
+------------------------------------------------------
+- Ao abrir, o programa pede e-mail e senha. Quem ainda não tem
+  conta clica em "Criar conta" (nome, e-mail e senha) e confirma
+  o e-mail digitando o código de 6 dígitos que chega na caixa de
+  entrada (confira também o spam). Tem "Reenviar código" e
+  "Esqueci a senha", também por código.
+- A inscrição fica AGUARDANDO a validação do administrador.
+  Aprovada, vale por 1 mês até o mesmo dia do mês seguinte
+  (ex.: aprovada em 20/12, válida até 20/01; 31/01 vale até
+  28/02). O cabeçalho mostra "Válido até DD/MM/AAAA".
+- Vencida ou recusada, o botão "Pedir nova inscrição" volta a
+  conta para a validação, sem criar conta nova.
+- A sessão fica salva neste computador (sem guardar a senha) e
+  renova sozinha; o botão "Sair" encerra. Sem internet, o
+  programa aceita a última conferência válida por até 3 dias e
+  avisa; depois disso, pede conexão para conferir de novo.
+- O administrador (shiynzato@gmail.com) vê o botão "Inscrições"
+  no cabeçalho, com a lista de aguardando/ativos/vencidos e os
+  botões Aprovar (1 mês), Recusar, Bloquear e Prorrogar 30 dias.
 
 NOVO NA 1.2.7 — BOTÃO "VERIFICAR ATUALIZAÇÕES" (GITHUB)
 --------------------------------------------------------
