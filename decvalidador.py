@@ -33,7 +33,7 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 ANS = "http://www.ans.gov.br/padroes/tiss/schemas"
 ET.register_namespace("ans", ANS)
-VERSAO_PROGRAMA = "1.5.2"
+VERSAO_PROGRAMA = "1.5.3"
 VERSOES = ["4.03.00", "4.02.00", "4.01.00", "4.00.01", "3.05.00", "3.04.01", "3.03.01"]
 
 URL_RELEASES_GITHUB = ("https://api.github.com/repos/elvisshinzato/"
@@ -6245,11 +6245,23 @@ def janela(caminho_inicial=None):
                 ("Senha", "senha"),
                 ("Validade da senha (AAAA-MM-DD)", "validadeSenha"),
                 ("Regime de atendimento (código)", "regimeAtendimento"),
+                ("Tipo de atendimento (código)", "tipoAtendimento"),
+                ("Caráter do atendimento (código)", "caraterAtendimento"),
+                ("Indicação de acidente (código)", "indicacaoAcidente"),
+                ("Tipo de consulta (código)", "tipoConsulta"),
+                ("Data da solicitação (AAAA-MM-DD)", "dataSolicitacao"),
+                ("Data do atendimento (AAAA-MM-DD)", "dataAtendimento"),
+                ("Atendimento RN (S/N)", "atendimentoRN"),
+                ("CBOS do executante", "codigoCBOS"),
+                ("Conselho profissional (código)", "conselhoProfissional"),
+                ("Número do conselho", "numeroConselhoProfissional"),
+                ("UF do conselho", "UF"),
+                ("Grau de participação (código)", "grauPart"),
             ]
             janela_ed = tk.Toplevel(janela_guias)
             janela_ed.title("Edição de guia")
             janela_ed.configure(bg=FUNDO)
-            janela_ed.geometry("520x470")
+            janela_ed.geometry("560x760")
             janela_ed.columnconfigure(1, weight=1)
             tk.Label(janela_ed,
                      text="Altere os dados e clique em Salvar — não "
