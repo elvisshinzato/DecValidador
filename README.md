@@ -4,7 +4,7 @@ Editor e validador de arquivos **TISS (XML)** para Windows, feito para quem
 trabalha com faturamento de clínicas e prestadores e precisa entender — e
 corrigir — os erros de um lote antes de enviar para a operadora.
 
-**Desenvolvido por DecMed.** Suporte: shiynzato@gmail.com
+**Desenvolvido por DecMed.** Suporte: elvisshinzato@gmail.com
 
 ## Como baixar
 
@@ -26,7 +26,7 @@ para a caixa de entrada e aguarda a **validação do administrador**. Aprovada,
 a inscrição vale por **1 mês** (até o mesmo dia do mês seguinte); o cabeçalho
 mostra "Válido até DD/MM/AAAA". Vencida, a pessoa pede uma **nova inscrição**
 na mesma conta e volta para a validação. Sem internet, o programa aceita a
-última conferência válida por até **3 dias**. O administrador vê o botão
+última conferência válida por até **3 dias**. O administrador (elvisshinzato@gmail.com) vê o botão
 **"Inscrições"** para aprovar, recusar, bloquear ou prorrogar.
 
 ## O que ele faz
@@ -61,5 +61,5 @@ ser recusado. Confira sempre o retorno da operadora.
 
 ## Suporte
 
-E-mail: shiynzato@gmail.com — ou pelo botão **Suporte** no cabeçalho do
+E-mail: elvisshinzato@gmail.com — ou pelo botão **Suporte** no cabeçalho do
 programa, que já abre o e-mail com o assunto preenchido.
