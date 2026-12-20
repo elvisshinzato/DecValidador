@@ -33,7 +33,7 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 ANS = "http://www.ans.gov.br/padroes/tiss/schemas"
 ET.register_namespace("ans", ANS)
-VERSAO_PROGRAMA = "1.5.1"
+VERSAO_PROGRAMA = "1.5.2"
 VERSOES = ["4.03.00", "4.02.00", "4.01.00", "4.00.01", "3.05.00", "3.04.01", "3.03.01"]
 
 URL_RELEASES_GITHUB = ("https://api.github.com/repos/elvisshinzato/"
@@ -6229,10 +6229,99 @@ def janela(caminho_inicial=None):
                 fmt_brl(valor).replace("R$ ", ""),
                 texto_de(guia, "numeroCarteira") or "", nome, situacao),
                 tags=("erro" if erros_guia or divergente else "ok",))
+        def editar_guia(_evento=None):
+            sel = lista.selection()
+            if not sel:
+                messagebox.showinfo("DecValidador",
+                                    "Selecione uma guia da lista.")
+                return
+            indice = lista.index(sel[0])
+            guia = guias[indice]
+            campos = [
+                ("Número da guia", "numeroGuiaPrestador"),
+                ("Número da carteira", "numeroCarteira"),
+                ("Número guia operadora", "numeroGuiaOperadora"),
+                ("Data autorização (AAAA-MM-DD)", "dataAutorizacao"),
+                ("Senha", "senha"),
+                ("Validade da senha (AAAA-MM-DD)", "validadeSenha"),
+                ("Regime de atendimento (código)", "regimeAtendimento"),
+            ]
+            janela_ed = tk.Toplevel(janela_guias)
+            janela_ed.title("Edição de guia")
+            janela_ed.configure(bg=FUNDO)
+            janela_ed.geometry("520x470")
+            janela_ed.columnconfigure(1, weight=1)
+            tk.Label(janela_ed,
+                     text="Altere os dados e clique em Salvar — não "
+                          "precisa gerar o arquivo de novo.",
+                     font=("Segoe UI", 10), fg=ROTULO, bg=FUNDO,
+                     wraplength=480, justify="left").grid(
+                         row=0, column=0, columnspan=2, sticky="ew",
+                         padx=14, pady=(12, 8))
+            entradas = {}
+            for i, (rotulo, campo) in enumerate(campos):
+                tk.Label(janela_ed, text=rotulo,
+                         font=("Segoe UI", 10, "bold"), fg=ROTULO,
+                         bg=FUNDO, anchor="w").grid(
+                             row=i + 1, column=0, sticky="w",
+                             padx=(14, 8), pady=5)
+                entrada = tk.Entry(janela_ed, font=("Segoe UI", 11),
+                                   relief="solid", bd=1)
+                entrada.insert(0, texto_de(guia, campo) or "")
+                entrada.grid(row=i + 1, column=1, sticky="ew",
+                             padx=(0, 14), pady=5, ipady=4)
+                entradas[campo] = entrada
+            def salvar_edicao():
+                texto_atual = texto_editor()
+                padrao_guias = "|".join(TIPOS_GUIA)
+                blocos = list(re.finditer(
+                    r"<(?:\w+:)?(?:" + padrao_guias + r")(?:\s[^>]*)?>.*?"
+                    r"</(?:\w+:)?(?:" + padrao_guias + r")>",
+                    texto_atual, flags=re.DOTALL))
+                if indice >= len(blocos):
+                    messagebox.showerror("DecValidador",
+                                         "Guia não encontrada no editor.")
+                    return
+                m = blocos[indice]
+                bloco = m.group(0)
+                for _rotulo, campo in campos:
+                    valor = entradas[campo].get().strip()
+                    if re.search(r"<(?:\w+:)?" + campo + r"(?:\s[^>]*)?>",
+                                 bloco):
+                        bloco = re.sub(
+                            r"(<(?:\w+:)?" + campo + r"(?:\s[^>]*)?>)[^<]*"
+                            r"(</(?:\w+:)?" + campo + r">)",
+                            lambda mm, v=valor: mm.group(1) + v + mm.group(2),
+                            bloco, count=1)
+                novo = texto_atual[:m.start()] + bloco + texto_atual[m.end():]
+                novo, h = _recalcular_hash_texto(novo)
+                definir_texto(novo)
+                estado["alterado"] = True
+                janela_ed.destroy()
+                janela_guias.destroy()
+                analisar_e_mostrar(
+                    f"Guia {indice + 1} alterada e hash recalculado: {h} "
+                    "(ainda não salvo)")
+            quadro_ed = tk.Frame(janela_ed, bg=FUNDO)
+            quadro_ed.grid(row=len(campos) + 1, column=0, columnspan=2,
+                           sticky="ew", padx=14, pady=12)
+            botao(quadro_ed, "💾 Salvar", salvar_edicao, VERDE,
+                  "#ffffff", True, largura_fixa=150,
+                  altura_fixa=36).pack(side="left", padx=(0, 8))
+            botao(quadro_ed, "Cancelar", janela_ed.destroy, CARTAO,
+                  AZUL, False, largura_fixa=130,
+                  altura_fixa=36).pack(side="left")
+        lista.bind("<Double-1>", editar_guia)
+        quadro_botoes_guias = tk.Frame(janela_guias, bg=FUNDO)
+        quadro_botoes_guias.grid(row=2, column=0, sticky="ew",
+                                 padx=12, pady=(4, 0))
+        botao(quadro_botoes_guias, "✏ Editar guia selecionada",
+              editar_guia, LARANJA, "#ffffff", True,
+              largura_fixa=230, altura_fixa=36).pack(side="left")
         tk.Label(janela_guias,
                  text=f"{len(guias)} guia(s) · total {fmt_brl(total)}",
                  font=("Segoe UI", 11, "bold"), fg=AZUL, bg=FUNDO,
-                 anchor="w").grid(row=2, column=0, sticky="ew",
+                 anchor="w").grid(row=3, column=0, sticky="ew",
                                   padx=12, pady=(4, 12))
 
     for rotulo, comando, cor_fundo, cor_texto, negrito in [
