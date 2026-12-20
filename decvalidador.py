@@ -33,7 +33,7 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 ANS = "http://www.ans.gov.br/padroes/tiss/schemas"
 ET.register_namespace("ans", ANS)
-VERSAO_PROGRAMA = "1.2.7"
+VERSAO_PROGRAMA = "1.3.0"
 VERSOES = ["4.03.00", "4.02.00", "4.01.00", "4.00.01", "3.05.00", "3.04.01", "3.03.01"]
 
 URL_RELEASES_GITHUB = ("https://api.github.com/repos/elvisshinzato/"
@@ -81,6 +81,304 @@ def verificar_atualizacao_release(dados=None, versao_atual=None):
         "url_download": url_download,
         "url_release": dados.get("html_url") or URL_REPO_GITHUB,
     }
+
+# ---- Usuários e inscrição (Supabase) ----------------------------------
+# A chave publishable é pública por desenho: quem protege os dados são
+# as regras de acesso (RLS) e as funções no banco. A chave secreta de
+# administrador nunca vai no programa.
+SUPABASE_URL = "https://yalfcfapyyxiaifedvgn.supabase.co"
+SUPABASE_CHAVE_PUBLICA = "sb_publishable_wTMlQqcWvRPBTUY_2ao1tw_W2E0_pIH"
+EMAIL_ADMINISTRADOR = "shiynzato@gmail.com"
+TOLERANCIA_SEM_INTERNET_DIAS = 3
+
+
+class ErroConta(Exception):
+    """Erro de conta já traduzido para linguagem simples (pt-BR)."""
+
+    def __init__(self, mensagem, codigo=""):
+        super().__init__(mensagem)
+        self.codigo = codigo
+
+
+class SemInternet(ErroConta):
+    pass
+
+
+def _mensagem_erro_conta(status, dados):
+    codigo = ""
+    if isinstance(dados, dict):
+        codigo = str(dados.get("error_code") or dados.get("code") or "")
+        texto = str(dados.get("msg") or dados.get("message")
+                    or dados.get("error_description")
+                    or dados.get("error") or "")
+    else:
+        texto = ""
+    baixo = (codigo + " " + texto).lower()
+    if "invalid_credentials" in baixo or "invalid login" in baixo:
+        return "E-mail ou senha incorretos. Confira e tente de novo."
+    if "email_not_confirmed" in baixo or "not confirmed" in baixo:
+        return ("Este e-mail ainda não foi confirmado. Digite o código "
+                "de 6 dígitos que enviamos para ele.")
+    if "user_already_exists" in baixo or "already registered" in baixo:
+        return "Já existe uma conta com este e-mail. Use \"Entrar\"."
+    if "weak_password" in baixo or "password should be" in baixo:
+        return "A senha está fraca. Use pelo menos 6 caracteres."
+    if "otp_expired" in baixo or "token has expired" in baixo \
+            or "invalid otp" in baixo or "otp" in baixo:
+        return ("Código incorreto ou vencido. Confira o código mais "
+                "recente no seu e-mail ou peça um novo.")
+    if "over_email_send_rate_limit" in baixo or status == 429:
+        return ("Muitos e-mails enviados em pouco tempo. Aguarde alguns "
+                "minutos e tente de novo.")
+    if "só o administrador" in baixo:
+        return "Só o administrador pode fazer isso."
+    if "bloqueada" in baixo:
+        return "Esta conta está bloqueada. Fale com o suporte."
+    if "ainda está válida" in baixo:
+        return texto
+    if status in (401, 403):
+        return "Sua sessão venceu. Entre de novo com e-mail e senha."
+    return "Não consegui concluir agora. Tente de novo em instantes."
+
+
+def _supabase_json(metodo, caminho, dados=None, token_acesso=None):
+    """Chama a API do Supabase e devolve o JSON. Erros viram ErroConta
+    com mensagem simples; falta de rede vira SemInternet."""
+    import urllib.error
+    import urllib.request
+    cabecalhos = {"apikey": SUPABASE_CHAVE_PUBLICA,
+                  "Content-Type": "application/json",
+                  "User-Agent": f"DecValidador/{VERSAO_PROGRAMA}"}
+    if token_acesso:
+        cabecalhos["Authorization"] = f"Bearer {token_acesso}"
+    corpo = (json.dumps(dados).encode("utf-8")
+             if dados is not None else None)
+    req = urllib.request.Request(SUPABASE_URL + caminho, data=corpo,
+                                 headers=cabecalhos, method=metodo)
+    try:
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            texto = resp.read().decode("utf-8", "replace")
+            return json.loads(texto) if texto.strip() else {}
+    except urllib.error.HTTPError as e:
+        texto = e.read().decode("utf-8", "replace")
+        try:
+            dados_erro = json.loads(texto) if texto.strip() else {}
+        except ValueError:
+            dados_erro = {}
+        codigo = ""
+        if isinstance(dados_erro, dict):
+            codigo = str(dados_erro.get("error_code")
+                         or dados_erro.get("code") or "")
+        raise ErroConta(_mensagem_erro_conta(e.code, dados_erro),
+                        codigo) from None
+    except Exception:
+        raise SemInternet(
+            "Sem conexão com a internet. Confira a conexão e tente "
+            "de novo.") from None
+
+
+def _sessao_da_resposta(dados):
+    if not isinstance(dados, dict) or not dados.get("access_token"):
+        return None
+    usuario = dados.get("user") or {}
+    return {"access_token": dados["access_token"],
+            "refresh_token": dados.get("refresh_token") or "",
+            "email": (usuario.get("email") or "").strip().lower(),
+            "nome": ((usuario.get("user_metadata") or {}).get("nome")
+                     or "")}
+
+
+def conta_entrar(email, senha):
+    dados = _supabase_json(
+        "POST", "/auth/v1/token?grant_type=password",
+        {"email": email.strip().lower(), "password": senha})
+    sessao = _sessao_da_resposta(dados)
+    if not sessao:
+        raise ErroConta("E-mail ou senha incorretos. Confira e tente "
+                        "de novo.")
+    return sessao
+
+
+def conta_criar(nome, email, senha):
+    """Cria a conta; devolve sessão se já vier confirmada, senão None
+    (a pessoa digita o código de 6 dígitos do e-mail)."""
+    dados = _supabase_json(
+        "POST", "/auth/v1/signup",
+        {"email": email.strip().lower(), "password": senha,
+         "data": {"nome": nome.strip()}})
+    return _sessao_da_resposta(dados)
+
+
+def conta_confirmar_codigo(email, codigo, tipo="signup"):
+    dados = _supabase_json(
+        "POST", "/auth/v1/verify",
+        {"type": tipo, "email": email.strip().lower(),
+         "token": re.sub(r"\D", "", codigo or "")})
+    sessao = _sessao_da_resposta(dados)
+    if not sessao:
+        raise ErroConta("Código incorreto ou vencido. Confira o código "
+                        "mais recente no seu e-mail ou peça um novo.")
+    return sessao
+
+
+def conta_reenviar_codigo(email):
+    _supabase_json("POST", "/auth/v1/resend",
+                   {"type": "signup", "email": email.strip().lower()})
+
+
+def conta_pedir_recuperacao(email):
+    _supabase_json("POST", "/auth/v1/recover",
+                   {"email": email.strip().lower()})
+
+
+def conta_trocar_senha(sessao, nova_senha):
+    _supabase_json("PUT", "/auth/v1/user", {"password": nova_senha},
+                   token_acesso=sessao["access_token"])
+
+
+def conta_renovar_sessao(refresh_token):
+    dados = _supabase_json(
+        "POST", "/auth/v1/token?grant_type=refresh_token",
+        {"refresh_token": refresh_token})
+    sessao = _sessao_da_resposta(dados)
+    if not sessao:
+        raise ErroConta("Sua sessão venceu. Entre de novo com e-mail "
+                        "e senha.")
+    return sessao
+
+
+def conta_sair(sessao):
+    try:
+        _supabase_json("POST", "/auth/v1/logout", {},
+                       token_acesso=sessao["access_token"])
+    except ErroConta:
+        pass  # sair localmente vale mesmo se a rede falhar
+
+
+def conta_verificar_acesso(sessao):
+    dados = _supabase_json("POST", "/rest/v1/rpc/verificar_acesso", {},
+                           token_acesso=sessao["access_token"])
+    if isinstance(dados, list) and dados:
+        linha = dados[0]
+    elif isinstance(dados, dict):
+        linha = dados
+    else:
+        linha = {"status": "sem_inscricao", "valido_ate": None,
+                 "pode_usar": False}
+    return {"status": linha.get("status") or "sem_inscricao",
+            "valido_ate": linha.get("valido_ate"),
+            "pode_usar": bool(linha.get("pode_usar"))}
+
+
+def conta_pedir_renovacao(sessao):
+    return _supabase_json("POST", "/rest/v1/rpc/pedir_renovacao", {},
+                          token_acesso=sessao["access_token"])
+
+
+def admin_listar_inscricoes(sessao):
+    dados = _supabase_json(
+        "GET",
+        "/rest/v1/inscricoes?select=id,nome,email,status,solicitado_em,"
+        "aprovado_em,valido_ate,renovacao_solicitada_em"
+        "&order=solicitado_em.desc",
+        token_acesso=sessao["access_token"])
+    return dados if isinstance(dados, list) else []
+
+
+def admin_acao_inscricao(sessao, acao, usuario_id, dias=None):
+    funcoes = {"aprovar": "aprovar_inscricao",
+               "recusar": "recusar_inscricao",
+               "bloquear": "bloquear_inscricao",
+               "prorrogar": "prorrogar_inscricao"}
+    dados = {"p_usuario": usuario_id}
+    if acao == "prorrogar":
+        dados["p_dias"] = int(dias or 30)
+    return _supabase_json("POST", f"/rest/v1/rpc/{funcoes[acao]}", dados,
+                          token_acesso=sessao["access_token"])
+
+
+def _pasta_dados_usuario():
+    if os.name == "nt":
+        base = os.environ.get("APPDATA") or os.path.expanduser("~")
+    else:
+        base = os.environ.get("XDG_CONFIG_HOME") or os.path.join(
+            os.path.expanduser("~"), ".config")
+    return os.path.join(base, "DecValidador")
+
+
+def _arquivo_sessao():
+    return os.path.join(_pasta_dados_usuario(), "sessao.json")
+
+
+def sessao_salvar(sessao, ultima_conferencia=None):
+    """Guarda só o refresh token (nunca a senha) e a última conferência
+    válida, para a tolerância sem internet."""
+    dados = {"refresh_token": sessao.get("refresh_token") or "",
+             "email": sessao.get("email") or ""}
+    if ultima_conferencia:
+        dados["ultima_conferencia"] = ultima_conferencia
+    try:
+        os.makedirs(_pasta_dados_usuario(), exist_ok=True)
+        with open(_arquivo_sessao(), "w", encoding="utf-8") as f:
+            json.dump(dados, f)
+        try:
+            os.chmod(_arquivo_sessao(), 0o600)
+        except OSError:
+            pass
+    except OSError:
+        pass
+
+
+def sessao_carregar():
+    try:
+        with open(_arquivo_sessao(), encoding="utf-8") as f:
+            dados = json.load(f)
+        return dados if isinstance(dados, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def sessao_apagar():
+    try:
+        os.remove(_arquivo_sessao())
+    except OSError:
+        pass
+
+
+def _instante(texto):
+    """ISO do Supabase -> datetime com fuso; None se não der."""
+    from datetime import datetime, timezone
+    if not texto:
+        return None
+    try:
+        limpo = str(texto).replace("Z", "+00:00")
+        momento = datetime.fromisoformat(limpo)
+        if momento.tzinfo is None:
+            momento = momento.replace(tzinfo=timezone.utc)
+        return momento
+    except ValueError:
+        return None
+
+
+def formatar_data_br(texto):
+    momento = _instante(texto)
+    return momento.astimezone().strftime("%d/%m/%Y") if momento else ""
+
+
+def tolerancia_sem_internet(ultima_conferencia, agora=None):
+    """True se a última conferência válida foi há até 3 dias e a
+    validade ainda não passou."""
+    from datetime import datetime, timedelta, timezone
+    if not isinstance(ultima_conferencia, dict):
+        return False
+    conferido = _instante(ultima_conferencia.get("conferido_em"))
+    valido_ate = _instante(ultima_conferencia.get("valido_ate"))
+    agora = agora or datetime.now(timezone.utc)
+    if not conferido or not valido_ate:
+        return False
+    return (agora - conferido <= timedelta(
+        days=TOLERANCIA_SEM_INTERNET_DIAS) and valido_ate > agora)
+
 
 TIPOS_GUIA = {
     "guiaSP-SADT": "SP/SADT",
@@ -4756,8 +5054,9 @@ def janela(caminho_inicial=None):
                           font=("Segoe UI", 9))
     versao.set("4.03.00")
     versao.pack(side="left", padx=(4, 14))
-    botao(barra, "📂 Abrir arquivo…", lambda: abrir(),
-          cor_fundo="#ffffff", cor_texto=AZUL, negrito=True).pack(side="left")
+    botao_abrir = botao(barra, "📂 Abrir arquivo…", lambda: abrir(),
+                        cor_fundo="#ffffff", cor_texto=AZUL, negrito=True)
+    botao_abrir.pack(side="left")
 
     # Crédito + suporte no canto direito do cabeçalho (# 20/12/2026): posição fixa, fonte pequena, sem empurrar o resto.
     def abrir_suporte():
@@ -4838,6 +5137,24 @@ def janela(caminho_inicial=None):
           altura_fixa=28).pack(side="right", padx=(0, 6))
     tk.Label(barra, text="Desenvolvido por DecMed   ",
              font=("Segoe UI", 8), fg="#cfe0f1", bg=AZUL).pack(side="right")
+    # Conta/inscrição no cabeçalho, posição fixa à esquerda do crédito.
+    conta = {"sessao": None, "acesso": None, "liberado": False,
+             "arquivo_pendente": caminho_inicial}
+    botao_sair = botao(barra, "Sair", lambda: sair_conta(),
+                       cor_fundo="#ffffff", cor_texto=AZUL,
+                       largura_fixa=64, altura_fixa=28)
+    botao_sair.pack(side="right", padx=(0, 6))
+    botao_inscricoes = botao(barra, "Inscrições",
+                             lambda: abrir_painel_inscricoes(),
+                             cor_fundo="#ffffff", cor_texto=AZUL,
+                             largura_fixa=104, altura_fixa=28)
+    botao_inscricoes.pack(side="right", padx=(0, 6))
+    rotulo_validade = tk.Label(barra, text="", font=("Segoe UI", 9, "bold"),
+                               fg="#ffffff", bg=AZUL)
+    rotulo_validade.pack(side="right", padx=(0, 10))
+    botao_sair.pack_forget()
+    botao_inscricoes.pack_forget()
+    botao_abrir.pack_forget()  # só aparece com inscrição válida
 
     # ---- Selo de validade (faixa arredondada) ----------------------------
     selo = tk.Canvas(app, height=36, bg=FUNDO, highlightthickness=0, bd=0)
@@ -5628,9 +5945,644 @@ def janela(caminho_inicial=None):
     editor.bind("<<Modified>>", ao_editar)
     editor.bind("<KeyRelease>", lambda _e: sincronizar_numeros())
 
+    # ---- Conta e inscrição (tela que cobre o validador) -----------------
+    # O cabeçalho (DecMed, Suporte, Verificar atualizações) continua
+    # visível; a área do validador só abre com inscrição válida.
+    tela_conta = tk.Frame(app, bg=FUNDO)
+    tela_conta.grid(row=1, column=0, rowspan=5, sticky="nsew")
+    tela_conta.columnconfigure(0, weight=1)
+    tela_conta.rowconfigure(0, weight=1)
+    cartao_conta = cartao(tela_conta)
+    cartao_conta.grid(row=0, column=0, pady=24)
+    cartao_conta.configure(width=540, height=560)
+    cartao_conta.grid_propagate(False)
+    cartao_conta.columnconfigure(0, weight=1)
+    conteudo_conta = tk.Frame(cartao_conta, bg=CARTAO, padx=28, pady=22)
+    conteudo_conta.grid(row=0, column=0, sticky="nsew")
+    conteudo_conta.columnconfigure(0, weight=1)
+
+    def limpar_conta():
+        for filho in conteudo_conta.winfo_children():
+            filho.destroy()
+
+    def titulo_conta(texto, subtitulo=""):
+        tk.Label(conteudo_conta, text=texto,
+                 font=("Segoe UI", 16, "bold"), fg=AZUL,
+                 bg=CARTAO, anchor="w").grid(row=0, column=0, sticky="ew")
+        linha = 1
+        if subtitulo:
+            tk.Label(conteudo_conta, text=subtitulo,
+                     font=("Segoe UI", 10), fg=ROTULO, bg=CARTAO,
+                     anchor="w", justify="left", wraplength=470).grid(
+                         row=linha, column=0, sticky="ew", pady=(4, 8))
+            linha += 1
+        return linha
+
+    def campo_conta(linha, rotulo, mostrar=None):
+        tk.Label(conteudo_conta, text=rotulo, font=("Segoe UI", 9, "bold"),
+                 fg=ROTULO, bg=CARTAO, anchor="w").grid(
+                     row=linha, column=0, sticky="ew", pady=(8, 2))
+        entrada = tk.Entry(conteudo_conta, font=("Segoe UI", 11),
+                           show=mostrar or "", relief="solid", bd=1,
+                           highlightthickness=1,
+                           highlightbackground=BORDA,
+                           highlightcolor=AZUL)
+        entrada.grid(row=linha + 1, column=0, sticky="ew", ipady=5)
+        return entrada
+
+    def aviso_conta(linha):
+        rotulo = tk.Label(conteudo_conta, text="", font=("Segoe UI", 10),
+                          fg=VERMELHO, bg=CARTAO, anchor="w",
+                          justify="left", wraplength=470)
+        rotulo.grid(row=linha, column=0, sticky="ew", pady=(10, 0))
+        return rotulo
+
+    def botoes_conta(linha, itens):
+        quadro = tk.Frame(conteudo_conta, bg=CARTAO)
+        quadro.grid(row=linha, column=0, sticky="ew", pady=(14, 0))
+        criados = []
+        for texto, comando, principal in itens:
+            b = botao(quadro, texto, comando,
+                      cor_fundo=AZUL if principal else CARTAO,
+                      cor_texto="#ffffff" if principal else AZUL,
+                      negrito=principal, largura_fixa=150, altura_fixa=36)
+            b.pack(side="left", padx=(0, 8))
+            criados.append(b)
+        return criados
+
+    def em_segundo_plano(trabalho, ao_terminar):
+        def executar():
+            try:
+                resultado, erro = trabalho(), None
+            except ErroConta as e:
+                resultado, erro = None, e
+            except Exception:
+                resultado, erro = None, ErroConta(
+                    "Não consegui concluir agora. Tente de novo em "
+                    "instantes.")
+            app.after(0, lambda: ao_terminar(resultado, erro))
+        import threading
+        threading.Thread(target=executar, daemon=True).start()
+
+    def eh_administrador(sessao):
+        return bool(sessao) and sessao.get("email") == EMAIL_ADMINISTRADOR
+
+    def mostrar_cabecalho_conta():
+        sessao = conta["sessao"]
+        acesso = conta["acesso"] or {}
+        if sessao:
+            botao_sair.pack(side="right", padx=(0, 6))
+        else:
+            botao_sair.pack_forget()
+        if eh_administrador(sessao):
+            botao_inscricoes.pack(side="right", padx=(0, 6))
+            rotulo_validade.configure(text="Administrador")
+        elif acesso.get("pode_usar") and acesso.get("valido_ate"):
+            botao_inscricoes.pack_forget()
+            rotulo_validade.configure(
+                text=f"Válido até {formatar_data_br(acesso['valido_ate'])}")
+        else:
+            botao_inscricoes.pack_forget()
+            rotulo_validade.configure(text="")
+
+    def liberar_validador(aviso=""):
+        conta["liberado"] = True
+        botao_abrir.pack(side="left")
+        mostrar_cabecalho_conta()
+        tela_conta.grid_remove()
+        if aviso:
+            status.configure(text=aviso)
+        pendente = conta.get("arquivo_pendente")
+        conta["arquivo_pendente"] = None
+        if pendente:
+            abrir(pendente)
+
+    def registrar_conferencia(sessao, acesso):
+        from datetime import datetime, timezone
+        conferencia = None
+        if acesso.get("pode_usar") and acesso.get("valido_ate"):
+            conferencia = {
+                "email": sessao.get("email") or "",
+                "valido_ate": acesso["valido_ate"],
+                "conferido_em": datetime.now(timezone.utc).isoformat()}
+        sessao_salvar(sessao, conferencia)
+
+    def conferir_acesso(sessao):
+        """Depois do login: confere a inscrição e mostra a tela certa."""
+        conta["sessao"] = sessao
+        mostrar_espera("Conferindo sua inscrição…")
+
+        def trabalho():
+            if eh_administrador(sessao):
+                return {"status": "aprovado", "valido_ate": None,
+                        "pode_usar": True}
+            return conta_verificar_acesso(sessao)
+
+        def terminar(acesso, erro):
+            if erro is not None:
+                if isinstance(erro, SemInternet):
+                    salva = sessao_carregar()
+                    conferencia = salva.get("ultima_conferencia")
+                    if conferencia and conferencia.get("email") == \
+                            sessao.get("email") and \
+                            tolerancia_sem_internet(conferencia):
+                        conta["acesso"] = {
+                            "status": "aprovado",
+                            "valido_ate": conferencia.get("valido_ate"),
+                            "pode_usar": True}
+                        liberar_validador(
+                            "Sem internet: usando a última conferência "
+                            "válida (tolerância de 3 dias). Conecte para "
+                            "renovar a conferência.")
+                        return
+                    mostrar_estado_conta(
+                        "sem_internet",
+                        "Sem conexão com a internet",
+                        "Não consegui conferir sua inscrição agora e a "
+                        "tolerância de 3 dias sem internet já passou (ou "
+                        "ainda não há conferência válida neste "
+                        "computador). Conecte à internet e clique em "
+                        "\"Verificar de novo\".")
+                    return
+                mostrar_entrada(str(erro))
+                return
+            conta["acesso"] = acesso
+            registrar_conferencia(sessao, acesso)
+            if acesso.get("pode_usar"):
+                liberar_validador()
+            else:
+                mostrar_estado_conta(acesso.get("status") or
+                                     "sem_inscricao")
+
+        em_segundo_plano(trabalho, terminar)
+
+    def mostrar_espera(texto):
+        limpar_conta()
+        linha = titulo_conta("DecValidador", texto)
+        aviso_conta(linha).configure(text="Aguarde um instante…",
+                                     fg=ROTULO)
+        tela_conta.grid()
+        tela_conta.lift()
+
+    def mostrar_entrada(mensagem="", email_inicial=""):
+        limpar_conta()
+        linha = titulo_conta(
+            "Entrar no DecValidador",
+            "Entre com seu e-mail e senha. Se ainda não tem conta, "
+            "crie a sua: você confirma o e-mail com um código de "
+            "6 dígitos e a inscrição é validada pelo administrador.")
+        campo_email = campo_conta(linha, "E-mail")
+        campo_email.insert(0, email_inicial)
+        campo_senha = campo_conta(linha + 2, "Senha", mostrar="•")
+        aviso = aviso_conta(linha + 4)
+        if mensagem:
+            aviso.configure(text=mensagem)
+        botoes = []
+
+        def entrar():
+            email = campo_email.get().strip().lower()
+            senha = campo_senha.get()
+            if not email or not senha:
+                aviso.configure(text="Preencha e-mail e senha.")
+                return
+            for b in botoes:
+                b.definir_habilitado(False)
+            aviso.configure(text="Entrando…", fg=ROTULO)
+
+            def terminar(sessao, erro):
+                if erro is not None:
+                    if erro.codigo == "email_not_confirmed":
+                        mostrar_codigo(email, "signup",
+                                       "Este e-mail ainda não foi "
+                                       "confirmado. Digite o código de "
+                                       "6 dígitos que enviamos para ele "
+                                       "ou peça um novo.")
+                        return
+                    mostrar_entrada(str(erro), email)
+                    return
+                conferir_acesso(sessao)
+
+            em_segundo_plano(lambda: conta_entrar(email, senha), terminar)
+
+        botoes = botoes_conta(linha + 5, [
+            ("Entrar", entrar, True),
+            ("Criar conta", lambda: mostrar_criar_conta(
+                campo_email.get().strip()), False),
+            ("Esqueci a senha", lambda: mostrar_recuperar(
+                campo_email.get().strip()), False)])
+        campo_senha.bind("<Return>", lambda _e: entrar())
+        campo_email.focus_set()
+        tela_conta.grid()
+        tela_conta.lift()
+
+    def mostrar_criar_conta(email_inicial="", mensagem=""):
+        limpar_conta()
+        linha = titulo_conta(
+            "Criar conta",
+            "Depois de criar, você recebe um código de 6 dígitos no "
+            "e-mail para confirmar. A inscrição fica aguardando a "
+            "validação do administrador e, aprovada, vale por 1 mês.")
+        campo_nome = campo_conta(linha, "Seu nome")
+        campo_email = campo_conta(linha + 2, "E-mail")
+        campo_email.insert(0, email_inicial)
+        campo_senha = campo_conta(linha + 4, "Senha (mínimo 6 caracteres)",
+                                  mostrar="•")
+        aviso = aviso_conta(linha + 6)
+        if mensagem:
+            aviso.configure(text=mensagem)
+        botoes = []
+
+        def criar():
+            nome = campo_nome.get().strip()
+            email = campo_email.get().strip().lower()
+            senha = campo_senha.get()
+            if not nome or not email or len(senha) < 6:
+                aviso.configure(
+                    text="Preencha nome, e-mail e uma senha com pelo "
+                         "menos 6 caracteres.")
+                return
+            for b in botoes:
+                b.definir_habilitado(False)
+            aviso.configure(text="Criando sua conta…", fg=ROTULO)
+
+            def terminar(sessao, erro):
+                if erro is not None:
+                    mostrar_criar_conta(email, str(erro))
+                    return
+                if sessao:
+                    conferir_acesso(sessao)
+                else:
+                    mostrar_codigo(
+                        email, "signup",
+                        "Conta criada. Digite o código de 6 dígitos "
+                        "que enviamos para o seu e-mail.")
+
+            em_segundo_plano(lambda: conta_criar(nome, email, senha),
+                             terminar)
+
+        botoes = botoes_conta(linha + 7, [
+            ("Criar conta", criar, True),
+            ("Já tenho conta", lambda: mostrar_entrada(
+                "", campo_email.get().strip()), False)])
+        campo_nome.focus_set()
+        tela_conta.grid()
+        tela_conta.lift()
+
+    def mostrar_codigo(email, tipo, mensagem=""):
+        limpar_conta()
+        recuperacao = tipo == "recovery"
+        linha = titulo_conta(
+            "Digite o código do e-mail",
+            f"Enviamos um código de 6 dígitos para {email}. "
+            "Confira também a caixa de spam.")
+        campo_codigo = campo_conta(linha, "Código de 6 dígitos")
+        campo_nova_senha = None
+        proxima = linha + 2
+        if recuperacao:
+            campo_nova_senha = campo_conta(
+                proxima, "Nova senha (mínimo 6 caracteres)", mostrar="•")
+            proxima += 2
+        aviso = aviso_conta(proxima)
+        if mensagem:
+            aviso.configure(text=mensagem, fg=ROTULO)
+        botoes = []
+
+        def confirmar():
+            codigo = re.sub(r"\D", "", campo_codigo.get())
+            if len(codigo) != 6:
+                aviso.configure(text="O código tem 6 dígitos.",
+                                fg=VERMELHO)
+                return
+            nova_senha = (campo_nova_senha.get()
+                          if campo_nova_senha else "")
+            if recuperacao and len(nova_senha) < 6:
+                aviso.configure(
+                    text="A nova senha precisa de pelo menos "
+                         "6 caracteres.", fg=VERMELHO)
+                return
+            for b in botoes:
+                b.definir_habilitado(False)
+            aviso.configure(text="Confirmando…", fg=ROTULO)
+
+            def trabalho():
+                sessao = conta_confirmar_codigo(email, codigo, tipo)
+                if recuperacao:
+                    conta_trocar_senha(sessao, nova_senha)
+                return sessao
+
+            def terminar(sessao, erro):
+                if erro is not None:
+                    mostrar_codigo(email, tipo, str(erro))
+                    return
+                conferir_acesso(sessao)
+
+            em_segundo_plano(trabalho, terminar)
+
+        def reenviar():
+            aviso.configure(text="Reenviando o código…", fg=ROTULO)
+
+            def trabalho():
+                if recuperacao:
+                    conta_pedir_recuperacao(email)
+                else:
+                    conta_reenviar_codigo(email)
+                return True
+
+            def terminar(_ok, erro):
+                aviso.configure(
+                    text=(str(erro) if erro else
+                          "Código reenviado. Confira seu e-mail."),
+                    fg=VERMELHO if erro else VERDE)
+
+            em_segundo_plano(trabalho, terminar)
+
+        botoes = botoes_conta(proxima + 1, [
+            ("Confirmar", confirmar, True),
+            ("Reenviar código", reenviar, False),
+            ("Voltar", lambda: mostrar_entrada("", email), False)])
+        campo_codigo.bind("<Return>", lambda _e: confirmar())
+        campo_codigo.focus_set()
+        tela_conta.grid()
+        tela_conta.lift()
+
+    def mostrar_recuperar(email_inicial="", mensagem=""):
+        limpar_conta()
+        linha = titulo_conta(
+            "Esqueci a senha",
+            "Informe seu e-mail: enviamos um código de 6 dígitos "
+            "para você criar uma senha nova aqui no programa.")
+        campo_email = campo_conta(linha, "E-mail")
+        campo_email.insert(0, email_inicial)
+        aviso = aviso_conta(linha + 2)
+        if mensagem:
+            aviso.configure(text=mensagem)
+        botoes = []
+
+        def pedir():
+            email = campo_email.get().strip().lower()
+            if not email:
+                aviso.configure(text="Preencha o e-mail.")
+                return
+            for b in botoes:
+                b.definir_habilitado(False)
+            aviso.configure(text="Enviando o código…", fg=ROTULO)
+
+            def terminar(_ok, erro):
+                if erro is not None:
+                    mostrar_recuperar(email, str(erro))
+                    return
+                mostrar_codigo(email, "recovery",
+                               "Digite o código que enviamos e a "
+                               "nova senha.")
+
+            em_segundo_plano(
+                lambda: conta_pedir_recuperacao(email) or True, terminar)
+
+        botoes = botoes_conta(linha + 3, [
+            ("Enviar código", pedir, True),
+            ("Voltar", lambda: mostrar_entrada(
+                "", campo_email.get().strip()), False)])
+        campo_email.focus_set()
+        tela_conta.grid()
+        tela_conta.lift()
+
+    def mostrar_estado_conta(estado_inscricao, titulo=None, texto=None):
+        acesso = conta["acesso"] or {}
+        textos = {
+            "aguardando": (
+                "Inscrição aguardando validação",
+                "Sua conta foi confirmada e está aguardando a "
+                "validação do administrador. Quando ele aprovar, "
+                "sua inscrição vale por 1 mês. Clique em "
+                "\"Verificar de novo\" para conferir."),
+            "recusado": (
+                "Inscrição não aprovada",
+                "Sua inscrição não foi aprovada desta vez. Você pode "
+                "pedir uma nova inscrição ou falar com o suporte."),
+            "bloqueado": (
+                "Conta bloqueada",
+                "Esta conta está bloqueada e não pode usar o "
+                "programa. Fale com o suporte pelo botão no "
+                "cabeçalho."),
+            "vencido": (
+                "Inscrição vencida",
+                "Sua inscrição venceu"
+                + (f" em {formatar_data_br(acesso.get('valido_ate'))}"
+                   if acesso.get("valido_ate") else "")
+                + ". Peça uma nova inscrição: ela volta para a "
+                  "validação do administrador e, aprovada, vale "
+                  "por mais 1 mês."),
+            "sem_inscricao": (
+                "Inscrição não encontrada",
+                "Não encontrei sua inscrição. Confirme o e-mail com "
+                "o código de 6 dígitos ou fale com o suporte."),
+        }
+        titulo_padrao, texto_padrao = textos.get(
+            estado_inscricao, textos["sem_inscricao"])
+        limpar_conta()
+        linha = titulo_conta(titulo or titulo_padrao, texto or texto_padrao)
+        aviso = aviso_conta(linha)
+        botoes = []
+
+        def verificar_de_novo():
+            if conta["sessao"]:
+                conferir_acesso(conta["sessao"])
+            else:
+                mostrar_entrada()
+
+        def pedir_nova():
+            for b in botoes:
+                b.definir_habilitado(False)
+            aviso.configure(text="Pedindo nova inscrição…", fg=ROTULO)
+
+            def terminar(_ok, erro):
+                if erro is not None:
+                    aviso.configure(text=str(erro), fg=VERMELHO)
+                    for b in botoes:
+                        b.definir_habilitado(True)
+                    return
+                conta["acesso"] = {"status": "aguardando",
+                                   "valido_ate": None,
+                                   "pode_usar": False}
+                mostrar_estado_conta("aguardando")
+
+            em_segundo_plano(
+                lambda: conta_pedir_renovacao(conta["sessao"]), terminar)
+
+        itens = [("Verificar de novo", verificar_de_novo, True)]
+        if estado_inscricao in ("vencido", "recusado"):
+            itens.append(("Pedir nova inscrição", pedir_nova, False))
+        itens.append(("Sair", lambda: sair_conta(), False))
+        botoes = botoes_conta(linha + 1, itens)
+        mostrar_cabecalho_conta()
+        tela_conta.grid()
+        tela_conta.lift()
+
+    def sair_conta():
+        sessao = conta["sessao"]
+        conta["sessao"] = None
+        conta["acesso"] = None
+        conta["liberado"] = False
+        botao_abrir.pack_forget()
+        sessao_apagar()
+        mostrar_cabecalho_conta()
+        mostrar_entrada("Você saiu da conta.")
+        if sessao:
+            em_segundo_plano(lambda: conta_sair(sessao) or True,
+                             lambda _r, _e: None)
+
+    def abrir_painel_inscricoes():
+        sessao = conta["sessao"]
+        if not eh_administrador(sessao):
+            return
+        janela_admin = tk.Toplevel(app)
+        janela_admin.title(f"DecValidador {VERSAO_PROGRAMA} — Inscrições")
+        janela_admin.configure(bg=FUNDO)
+        janela_admin.geometry("860x560")
+        janela_admin.minsize(760, 460)
+        janela_admin.columnconfigure(0, weight=1)
+        janela_admin.rowconfigure(1, weight=1)
+        tk.Label(janela_admin, text="Inscrições do DecValidador",
+                 font=("Segoe UI", 14, "bold"), fg=AZUL,
+                 bg=FUNDO, anchor="w").grid(row=0, column=0,
+                                            sticky="ew", padx=12,
+                                            pady=(10, 4))
+        quadro = cartao(janela_admin)
+        quadro.grid(row=1, column=0, sticky="nsew", padx=12, pady=6)
+        quadro.columnconfigure(0, weight=1)
+        quadro.rowconfigure(0, weight=1)
+        colunas = ("nome", "email", "status", "solicitado", "valido")
+        lista = ttk.Treeview(quadro, columns=colunas, show="headings",
+                             selectmode="browse")
+        for coluna, rotulo, largura in [
+                ("nome", "Nome", 180), ("email", "E-mail", 230),
+                ("status", "Situação", 120),
+                ("solicitado", "Pedido em", 110),
+                ("valido", "Válido até", 110)]:
+            lista.heading(coluna, text=rotulo)
+            lista.column(coluna, width=largura, anchor="w")
+        lista.grid(row=0, column=0, sticky="nsew")
+        rolagem = tk.Scrollbar(quadro, orient="vertical",
+                               command=lista.yview)
+        rolagem.grid(row=0, column=1, sticky="ns")
+        lista.configure(yscrollcommand=rolagem.set)
+        rotulo_admin = tk.Label(janela_admin, text="Carregando…",
+                                font=("Segoe UI", 10), fg=ROTULO,
+                                bg=FUNDO, anchor="w", wraplength=820)
+        rotulo_admin.grid(row=2, column=0, sticky="ew", padx=12)
+        quadro_botoes = tk.Frame(janela_admin, bg=FUNDO)
+        quadro_botoes.grid(row=3, column=0, sticky="ew", padx=12,
+                           pady=(6, 12))
+        inscricoes = {"lista": []}
+        situacoes = {"aguardando": "Aguardando", "aprovado": "Ativo",
+                     "vencido": "Vencido", "recusado": "Recusado",
+                     "bloqueado": "Bloqueado"}
+
+        def recarregar():
+            rotulo_admin.configure(text="Carregando inscrições…")
+
+            def terminar(dados, erro):
+                if erro is not None:
+                    rotulo_admin.configure(text=str(erro), fg=VERMELHO)
+                    return
+                inscricoes["lista"] = dados
+                lista.delete(*lista.get_children())
+                ordem = {"aguardando": 0, "aprovado": 1, "vencido": 2,
+                         "recusado": 3, "bloqueado": 4}
+                for item in sorted(
+                        dados,
+                        key=lambda i: ordem.get(i.get("status"), 9)):
+                    lista.insert("", "end", iid=item["id"], values=(
+                        item.get("nome") or "", item.get("email") or "",
+                        situacoes.get(item.get("status"),
+                                      item.get("status") or ""),
+                        formatar_data_br(item.get("solicitado_em")),
+                        formatar_data_br(item.get("valido_ate"))))
+                aguardando = sum(1 for i in dados
+                                 if i.get("status") == "aguardando")
+                rotulo_admin.configure(
+                    text=f"{len(dados)} inscrição(ões) · "
+                         f"{aguardando} aguardando validação. "
+                         "Selecione uma linha e use os botões.",
+                    fg=ROTULO)
+
+            em_segundo_plano(lambda: admin_listar_inscricoes(sessao),
+                             terminar)
+
+        def agir(acao):
+            selecionado = lista.selection()
+            if not selecionado:
+                rotulo_admin.configure(
+                    text="Selecione primeiro uma inscrição da lista.",
+                    fg=VERMELHO)
+                return
+            usuario_id = selecionado[0]
+            rotulo_admin.configure(text="Aplicando…", fg=ROTULO)
+
+            def terminar(_ok, erro):
+                if erro is not None:
+                    rotulo_admin.configure(text=str(erro), fg=VERMELHO)
+                    return
+                recarregar()
+
+            em_segundo_plano(
+                lambda: admin_acao_inscricao(sessao, acao, usuario_id),
+                terminar)
+
+        for texto, comando, principal in [
+                ("Aprovar (1 mês)", lambda: agir("aprovar"), True),
+                ("Recusar", lambda: agir("recusar"), False),
+                ("Bloquear", lambda: agir("bloquear"), False),
+                ("Prorrogar 30 dias", lambda: agir("prorrogar"), False),
+                ("Atualizar lista", recarregar, False)]:
+            botao(quadro_botoes, texto, comando,
+                  cor_fundo=AZUL if principal else CARTAO,
+                  cor_texto="#ffffff" if principal else AZUL,
+                  negrito=principal, largura_fixa=150,
+                  altura_fixa=36).pack(side="left", padx=(0, 8))
+        recarregar()
+
+    def restaurar_sessao():
+        salva = sessao_carregar()
+        refresh = salva.get("refresh_token") or ""
+        if not refresh:
+            mostrar_entrada()
+            return
+        mostrar_espera("Entrando na sua conta…")
+
+        def terminar(sessao, erro):
+            if erro is not None:
+                if isinstance(erro, SemInternet):
+                    conferencia = salva.get("ultima_conferencia")
+                    if conferencia and tolerancia_sem_internet(
+                            conferencia):
+                        conta["sessao"] = {
+                            "access_token": "", "refresh_token": refresh,
+                            "email": salva.get("email") or "", "nome": ""}
+                        conta["acesso"] = {
+                            "status": "aprovado",
+                            "valido_ate": conferencia.get("valido_ate"),
+                            "pode_usar": True}
+                        liberar_validador(
+                            "Sem internet: usando a última conferência "
+                            "válida (tolerância de 3 dias). Conecte para "
+                            "renovar a conferência.")
+                        return
+                    mostrar_entrada(
+                        "Sem conexão com a internet. Conecte e entre "
+                        "de novo.", salva.get("email") or "")
+                    return
+                sessao_apagar()
+                mostrar_entrada("Sua sessão venceu. Entre de novo com "
+                                "e-mail e senha.",
+                                salva.get("email") or "")
+                return
+            conferir_acesso(sessao)
+
+        em_segundo_plano(lambda: conta_renovar_sessao(refresh), terminar)
+
     atualizar_selo()
-    if caminho_inicial:
-        abrir(caminho_inicial)
+    restaurar_sessao()
     app.mainloop()
 
 
