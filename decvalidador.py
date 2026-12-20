@@ -33,7 +33,7 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 ANS = "http://www.ans.gov.br/padroes/tiss/schemas"
 ET.register_namespace("ans", ANS)
-VERSAO_PROGRAMA = "1.4.3"
+VERSAO_PROGRAMA = "1.4.4"
 VERSOES = ["4.03.00", "4.02.00", "4.01.00", "4.00.01", "3.05.00", "3.04.01", "3.03.01"]
 
 URL_RELEASES_GITHUB = ("https://api.github.com/repos/elvisshinzato/"
@@ -786,6 +786,49 @@ def _filho(elemento, nome):
     return None
 
 
+
+# codigoDespesa (tabela 25) -> componente do bloco valorTotal da guia
+DESPESA_COMPONENTE = {
+    "01": "valorGasesMedicinais", "02": "valorMedicamentos",
+    "03": "valorMateriais", "05": "valorDiarias",
+    "07": "valorTaxasAlugueis", "08": "valorOPME",
+}
+COMPONENTE_ROTULO = {
+    "valorProcedimentos": "procedimentos", "valorDiarias": "diárias",
+    "valorTaxasAlugueis": "taxas/aluguéis", "valorMateriais": "materiais",
+    "valorMedicamentos": "medicamentos", "valorOPME": "OPME",
+    "valorGasesMedicinais": "gases medicinais",
+}
+
+
+def componentes_esperados(guia):
+    """Soma real de cada componente do valorTotal: procedimentos
+    executados + despesas agrupadas pelo codigoDespesa. É a conferência
+    que faltava: valorTaxasAlugueis zerado com despesa de taxa na guia
+    passava, porque o total batia com os componentes errados."""
+    esperado = {c: Decimal("0") for c in COMPONENTE_ROTULO}
+    for proc in guia.iter():
+        if local(proc.tag) != "procedimentoExecutado":
+            continue
+        total = _filho(proc, "valorTotal")
+        valor = parse_valor(total.text) if total is not None else None
+        if valor is not None:
+            esperado["valorProcedimentos"] += valor
+    for desp in guia.iter():
+        if local(desp.tag) != "despesa":
+            continue
+        codigo_el = _filho(desp, "codigoDespesa")
+        codigo = (codigo_el.text or "").strip() if codigo_el is not None else ""
+        componente = DESPESA_COMPONENTE.get(codigo)
+        if not componente:
+            continue
+        serv = _filho(desp, "servicosExecutados")
+        total = _filho(serv, "valorTotal") if serv is not None else None
+        valor = parse_valor(total.text) if total is not None else None
+        if valor is not None:
+            esperado[componente] += valor
+    return esperado
+
 def somar_valores(root):
     """Soma os valores das guias e lê o total informado, sem somar duas vezes.
 
@@ -1481,6 +1524,35 @@ def analisar(texto, versao_destino="4.03.00", nome="", tamanho=0,
                 "editor; sem correção automática.",
                 None, "", "valorTotal", linha=linha_item))
 
+    # Componentes do valorTotal × itens reais da guia (procedimentos e
+    # despesas por codigoDespesa): pega componente zerado/errado mesmo
+    # quando o valorTotalGeral bate com os componentes.
+    for guia in [e for e in root.iter() if local(e.tag) in TIPOS_GUIA]:
+        bloco = _filho(guia, "valorTotal")
+        if bloco is None or not len(bloco):
+            continue
+        esperado_comp = componentes_esperados(guia)
+        numero_guia = texto_de(guia, "numeroGuiaPrestador") or "?"
+        for comp in bloco:
+            campo_comp = local(comp.tag)
+            if campo_comp not in COMPONENTE_ROTULO:
+                continue
+            informado_comp = parse_valor(comp.text)
+            if informado_comp is None:
+                continue
+            if informado_comp != esperado_comp[campo_comp]:
+                problemas.append(problema(
+                    "erro",
+                    f"[Guia: {numero_guia}] O total de "
+                    f"{COMPONENTE_ROTULO[campo_comp]} ({campo_comp}) está "
+                    f"{fmt_brl(informado_comp)}, mas a soma dos itens da "
+                    f"guia é {fmt_brl(esperado_comp[campo_comp])}. A "
+                    "correção ajusta os componentes e o valorTotalGeral "
+                    "para as somas reais e recalcula o hash.",
+                    "ajustar_componentes_valor",
+                    "Ajustar componentes para as somas reais",
+                    campo_comp,
+                    linha=linha_campo(texto, campo_comp)))
     # Valores: soma dos itens das guias × total informado no arquivo
     if resumo["qtd_guias"] == 0:
         problemas.append(problema("aviso", "Nenhuma guia encontrada no arquivo."))
@@ -4602,6 +4674,31 @@ def aplicar_acao(texto, acao, versao_destino="4.03.00"):
         return novo, (f"Valor total informado ajustado para a soma das guias "
                       f"({len(ajustes)} guia(s), {fmt_brl(total)}). "
                       f"Hash recalculado: {h}")
+    if acao == "ajustar_componentes_valor":
+        root = ET.fromstring(texto.encode("iso-8859-1", "replace"))
+        guias = [e for e in root.iter() if local(e.tag) in TIPOS_GUIA
+                 and _filho(e, "valorTotal") is not None
+                 and len(_filho(e, "valorTotal"))]
+        novo = texto
+        # Ajusta de trás para frente por ocorrência de cada campo: como
+        # os valores mudam de tamanho, usa função com fila por campo.
+        filas = {}
+        for guia in guias:
+            esperado_comp = componentes_esperados(guia)
+            for campo_comp, valor in esperado_comp.items():
+                filas.setdefault(campo_comp, []).append(valor)
+            filas.setdefault("valorTotalGeral", []).append(
+                sum(esperado_comp.values(), Decimal("0")))
+        for campo_comp, valores in filas.items():
+            fila = iter(valores)
+            novo = re.sub(
+                r"(<(?:\w+:)?" + campo_comp + r"(?:\s[^>]*)?>)[^<]*"
+                r"(</(?:\w+:)?" + campo_comp + r">)",
+                lambda m, f=fila: m.group(1) + fmt_valor_xml(next(f)) + m.group(2),
+                novo)
+        novo, h = _recalcular_hash_texto(novo)
+        return novo, ("Componentes do valorTotal e valorTotalGeral "
+                      f"ajustados para as somas reais. Hash recalculado: {h}")
     if acao == "corrigir_data":
         novo = texto
         m = re.search(r"(\d{2})/(\d{2})/(\d{4})", texto)
