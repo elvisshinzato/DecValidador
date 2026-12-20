@@ -1,0 +1,412 @@
+DECVALIDADOR 1.2.7
+==================
+
+À esquerda fica o resumo do
+arquivo, à direita o XML editável e embaixo as mensagens (erros e avisos).
+Em regra, nada é corrigido sozinho: você vê cada erro e decide o que
+fazer. As exceções são o nome do elemento da versão, o zero à
+esquerda de código de tabela e o sequencialItem (ao abrir e ao
+converter), explicados abaixo.
+
+Desenvolvido por DecMed. Suporte: shiynzato@gmail.com — o botão
+"Suporte" no canto superior direito da tela abre um e-mail para esse
+endereço com o assunto "Suporte DecValidador 1.2.7" já preenchido.
+Se o programa de e-mail não abrir, o endereço aparece na barra de
+status (e fica copiado) para colar onde quiser.
+
+NOVO NA 1.2.7 — BOTÃO "VERIFICAR ATUALIZAÇÕES" (GITHUB)
+--------------------------------------------------------
+- No cabeçalho, ao lado de "Suporte", o botão "Verificar
+  atualizações" consulta a última versão publicada em
+  https://github.com/elvisshinzato/DecValidador/releases e compara com
+  a sua. Se houver versão nova, mostra o número e o resumo das
+  novidades e pergunta se quer baixar; o download abre no navegador.
+  Se já estiver na mais nova, ele avisa. Sem internet, mostra uma
+  mensagem clara e nada trava.
+- Para baixar manualmente, é só abrir o link acima e pegar o arquivo
+  decvalidador-<versão>-windows.zip da versão mais recente.
+
+NOVO NA 1.2.6 — SEQUENCIALITEM CORRIGIDO AO ABRIR, COMO INFORMAÇÃO
+-------------------------------------------------------------------
+- Se o arquivo vier SEM sequencialItem, ou com sequencialItem
+  repetido, fora de ordem ou faltante no meio, o programa corrige
+  sozinho já ao ABRIR o arquivo (e também ao converter), sem
+  perguntar: insere a linha onde falta, no lugar certo, e renumera
+  para 1, 2, 3... dentro de cada guia/container. É obrigatório e o
+  número certo é certeza, então não faz sentido pedir clique.
+- Isso NÃO aparece como erro. Fica uma mensagem informativa (Info)
+  na lista de Mensagens embaixo e no status, dizendo o que o
+  arquivo tinha e o que foi feito — por exemplo: "Informação: o
+  arquivo veio sem sequencialItem em 1 item(ns); inserido
+  automaticamente no lugar certo (obrigatório, começa no 1 sem
+  repetir)" ou "havia sequencialItem repetido (1, 2, 2, 4);
+  renumerado automaticamente para 1, 2, 3, 4". É só para você
+  saber que o arquivo tinha o problema. A informação fica uma
+  única vez na lista, sem duplicar ao recalcular ou converter de
+  novo, e o hash é recalculado por último.
+- Numeração já certa: nenhuma mensagem. Na versão 3.03.01, onde o
+  campo não existe no esquema oficial, nada é inserido nem
+  informado. A alteração fica só no editor até você salvar; o
+  arquivo em disco não muda sozinho.
+
+NOVO NA 1.2.5 — SEQUENCIALITEM AUTOMÁTICO NA CONVERSÃO E SUPORTE
+----------------------------------------------------------------
+- sequencialItem é OBRIGATÓRIO, então não precisa perguntar: ao
+  clicar em "Converter para a versão", o programa já coloca a linha
+  onde ela falta, no lugar certo, e renumera repetido, fora de ordem
+  ou faltante no meio para 1, 2, 3... dentro de cada guia/container
+  (procedimentos e outras despesas têm sequências próprias). Ele só
+  informa no status quantos itens foram inseridos/renumerados, sem
+  virar erro para clicar depois da conversão, e o hash é recalculado
+  por último. Ao abrir o arquivo sem converter, nada muda: a crítica
+  continua aparecendo com o conserto guiado, para você decidir.
+  Na versão 3.03.01, onde o campo não existe no esquema oficial,
+  nada é inserido.
+- No canto superior direito da tela: "Desenvolvido por DecMed" em
+  fonte pequena e o botão "Suporte", que abre e-mail para
+  shiynzato@gmail.com com assunto pré-preenchido. Posição fixa, sem
+  empurrar nem quebrar o layout da tela.
+
+NOVO NA 1.2.4 — EXPLICAÇÃO EM CADA ERRO E MENSAGEM SEM CORTAR
+-------------------------------------------------------------
+- Ao selecionar um erro, o detalhe embaixo das mensagens mostra uma
+  "Explicação:" em linguagem simples: se o campo é OBRIGATÓRIO ou
+  OPCIONAL naquela versão, por que deu erro e o que cada conserto faz.
+  Exemplo: nomeBeneficiario foi retirado na versão 4; tipoIdent e
+  identificadorBeneficiario são OPCIONAIS — não precisa inserir
+  nenhum dos dois, o conserto certo é só remover a linha
+  nomeBeneficiario. (Se o tipoIdent estiver no arquivo, o valor dele
+  tem que ser código válido da tabela dele.)
+- Na mensagem do erro, os campos esperados vêm marcados
+  "(obrigatório)" ou "(opcional)", para ninguém confundir campo
+  esperado com campo obrigatório. Campo opcional não é mais oferecido
+  como conserto de inserir/substituir; onde ele é oferecido (bloco
+  incompleto), o botão vem marcado "(opcional)".
+- Campo obrigatório fora da sequência só oferece "Mover" para a
+  posição certa — não oferece mais excluir a linha.
+- A mensagem de erro não fica mais cortada na horizontal: o texto
+  quebra em linhas dentro da coluna Mensagem (e na Correção
+  disponível), sem precisar navegar para o lado. O detalhe embaixo
+  mostra o texto inteiro com quebra de linha e rolagem vertical
+  própria.
+- Fonte e botões menores, no mesmo padrão de sempre (botões lado a
+  lado do mesmo tamanho, tela fixa sem pular ao clicar num erro):
+  cabe mais informação — mais linhas de mensagem e detalhe maior —
+  sem cortar nada em 1366x768.
+
+NOVO NA 1.2.3 — PREENCHER PARA TODOS E ZERO AUTOMÁTICO
+-------------------------------------------------------
+- Ao selecionar um erro de campo com tabela de domínio (ex.: Tabela 76
+  Regime, 01 — Ambulatorial escolhido na lista), o painel da direita
+  mostra dois botões lado a lado, do mesmo tamanho, sem a tela mudar
+  de lugar: "Preencher com o valor escolhido" altera só aquela
+  ocorrência; "Preencher para todos (N)" aplica o valor que você
+  escolheu em todas as ocorrências do mesmo campo com falta, vazio,
+  valor inválido ou fora de sequência, em todas as guias — insere a
+  linha onde ela falta, preenche onde está vazia e troca onde está
+  errada. O N no botão e no texto do painel diz quantas ocorrências
+  serão alteradas. Depois recalcula, os erros somem e o hash é
+  recalculado por último.
+- Vale para qualquer campo de domínio (regime, CBOS, tipoAtendimento,
+  conselho etc.): a escolha é sua na lista, o botão só replica. No
+  CBOS, se a especialidade é a mesma em todas as guias, escolha uma
+  vez e preencha para todos; se muda por guia, continue um a um.
+- Zero à esquerda agora é automático: campo de código de tabela cujo
+  valor sem o zero corresponde a exatamente um código válido (ex.:
+  conselhoProfissional 6 -> 06, regime 1 -> 01) já abre acertado e
+  também é acertado ao converter, sem virar erro para clicar. Fica
+  registrado como informação nas mensagens e no status, com quantos
+  campos foram acertados, e o hash é recalculado por último. Valor
+  que não corresponde a nenhum código da tabela continua erro normal,
+  com conserto guiado. Identificador, carteirinha e código livre não
+  são mexidos, porque ali zero à esquerda pode mudar o significado.
+
+NOVO NA 1.2.2 — TELA FIXA E NOME DO CONTRATADO
+----------------------------------------------
+- A tela nao pula mais ao clicar num erro: resumo, Editor XML,
+  mensagens, botoes e status ficam sempre no mesmo lugar e tamanho.
+  So o conteudo do painel da direita muda, dentro do espaco dele,
+  com barrinha de rolagem interna para subir/descer e escolher o
+  conserto. Ao trocar de erro, a barrinha volta para o topo.
+- nomeContratado dentro de contratadoSolicitante nao oferece mais
+  excluir a linha: ela e necessaria. O conserto troca a tag para
+  nomeContratadoSolicitante no lugar certo (irmao, apos
+  contratadoSolicitante), mantendo o valor. Se a linha correta ja
+  existir com outro valor, o conserto coloca nela o valor da linha
+  errada e retira a errada, sem duplicar.
+- Em contratadoExecutante, o XSD da versao 4 nao tem campo de nome
+  em dadosExecutante (nomeContratadoExecutante foi retirado na
+  4.00): trocar a tag criaria outro erro. Ali o conserto retira a
+  linha explicando isso, com o nome preservado em
+  nomeContratadoSolicitante.
+
+NOVO NA 1.2.1 — ALTERAR TODOS DE UMA VEZ
+----------------------------------------
+- Erro com equivalência conhecida repetido no arquivo (ex.:
+  tipoAtendimento 05, que não existe nas versões novas e o equivalente
+  certo é 23) agora mostra quantas ocorrências são, com guia e linha de
+  cada uma, e o painel embaixo à direita traz o botão principal
+  "Alterar todos para 23", que troca todas de uma vez, recalcula e o
+  erro some (hash por último). Continua podendo alterar só aquela
+  ocorrência ou escolher outro número na lista da tabela.
+- Vale para qualquer erro igual repetido com valor certo conhecido
+  (ex.: conselhoProfissional 6 em várias guias -> "Alterar todos para
+  06" — desde a 1.2.3 esse zero é acertado automaticamente). Onde o
+  valor certo depende da sua escolha (ex.: CBOS vazio), desde a 1.2.3
+  você escolhe na lista e decide: só aquela ocorrência ou preencher
+  para todos.
+
+NOVO NA 1.2.0 — VALIDAÇÃO ESTRUTURAL PELO XSD OFICIAL DA ANS
+-------------------------------------------------------------
+- Agora ele valida a estrutura contra o XSD oficial da ANS da versão
+  apresentada (3.03.01, 3.04.01, 3.05.00, 4.00.01, 4.01.00, 4.02.00 e
+  4.03.00 embutidos no programa): elemento não esperado no pai, campo
+  fora da sequência, conteúdo incompleto (linha faltante) e valor fora
+  da enumeração/formato do tipo (ex.: conselhoProfissional 6 em vez de
+  06). Cada erro mostra linha, guia, elemento pai e o que era esperado.
+- Ao selecionar o erro, o painel embaixo à direita oferece o conserto:
+  remover a linha, substituir pelo campo correto mantendo o valor,
+  inserir a linha faltante no lugar certo, mover o campo para a posição
+  certa ou escolher o valor na lista pesquisável. Nada é apagado sem o
+  seu clique; depois do conserto o erro some e o hash é recalculado
+  por último.
+- sequencialItem não pode se repetir: começa no 1 e segue sem repetição
+  dentro de cada guia. Faltando a linha, ele oferece inserir já com o
+  número certo; repetido ou fora de ordem, oferece renumerar todos
+  para 1, 2, 3... com um clique.
+- Limite: regras de negócio da operadora fora do XSD continuam fora, e
+  isto não é a validação oficial da ANS nem da operadora — arquivo sem
+  erros aqui ainda pode ser recusado por regra desconhecida, e o hash
+  recalculado pode ser recusado pela operadora.
+
+NOVO NA 1.1.0 — RESOLVER O PROBLEMA NA TELA
+-------------------------------------------
+- Versão antiga primeiro na versão dela: ao abrir, o arquivo é validado
+  na versão que ele apresenta (ex.: 3.03.01 é criticado como 3.03.01;
+  Padrao é o nome do elemento da versão em todas elas e campo que só existe na 4 não é erro
+  nela). O selo e o resumo mostram em qual versão está validando.
+  Converter para a versão de destino continua sendo ação separada
+  ("Converter para a versão"); ao converter, revalida na versão nova.
+  Diferença de versão não é erro. Sem versão no arquivo, ele avisa e
+  valida na de destino, e você pode escolher a versão na lista.
+- Tabela de domínio embaixo à direita: ao selecionar um erro de campo
+  com tabela conhecida (CBOS, tipoAtendimento, tipoConsulta, caráter,
+  indicação de acidente, regime, conselho, UF, sexo, código de tabela
+  etc.), a lista de valores aparece ali com pesquisa por código ou
+  descrição, sem acento (digite "pediatra" e ache o CBOS). Clique no
+  valor (ou dois cliques / Enter) e o campo defeituoso é preenchido na
+  linha certa, mesmo estando vazio; o erro some e o hash é recalculado
+  por último. Erro sem tabela mostra a orientação de como resolver.
+- Linha faltante: erro de campo faltante (nomeContratadoSolicitante,
+  regimeAtendimento, versão, campos do cabeçalho) insere a linha no
+  lugar certo; se tiver tabela de domínio, escolha o valor na lista;
+  se for texto livre, a linha entra com PREENCHER selecionado para
+  digitar. Depois de preencher, o erro some na reanálise.
+
+COMO ABRIR
+----------
+Opção 1 (mais simples, se o Python já está instalado):
+  Dê dois cliques em "DecValidador.bat".
+
+Opção 2 (criar um programa .exe, sem depender do Python depois):
+  Dê dois cliques em "Gerar DecValidador.exe.bat" uma única vez.
+  Ele cria o arquivo dist\DecValidador.exe. Copie esse .exe para a
+  Área de Trabalho e abra por ele nas próximas vezes.
+
+Se o .bat disser que não achou o Python, instale em
+https://www.python.org/downloads/ marcando "Add python.exe to PATH".
+
+COMO USAR
+---------
+1. Clique em "Abrir arquivo…" e escolha o XML (também aceita .zip com
+   XML dentro; se houver vários, abre o primeiro).
+2. À esquerda aparece o resumo: nome, tamanho, versão TISS, tipo de
+   transação, hash atual (em itálico, com o selo "✓ confere" em verde
+   ou "✗ divergente" em vermelho logo abaixo), prestador, operadora
+   (registroANS), nº do lote, tipo de guia, quantidade de guias e os
+   valores (veja "COMO O VALOR TOTAL É SOMADO" abaixo): valor total
+   somado e, quando o arquivo informa um total, o valor informado e a
+   diferença entre os dois.
+3. À direita fica o XML, editável, com número das linhas. Pode corrigir
+   qualquer valor direto no texto.
+4. Embaixo, no painel "Mensagens", aparecem os erros (vermelho) e
+   avisos (amarelo), com a coluna "Linha" mostrando em que linha do XML
+   está cada problema e o valor/formato esperado na mensagem. Clicando
+   numa mensagem, o programa destaca o trecho; com DOIS cliques, ele
+   posiciona o editor direto na linha do erro. A lista é ordenada para
+   a linha de verificação: primeiro os erros (na ordem em que foram
+   detectados), depois os avisos e as mensagens informativas azuis
+   ("Info"), e a crítica de HASH (divergente ou ausente) fica SEMPRE
+   por último, mesmo sendo erro — porque o hash é o último item a
+   mexer: qualquer outra correção muda o conteúdo e exige recalcular
+   o hash no fim. Se houver mais de uma mensagem de hash, todas vão
+   para o fim da lista. Isso é só a posição na lista: o hash continua
+   contando como erro normalmente no selo de validade.
+5. Para corrigir um erro com correção automática, selecione a mensagem
+   e clique em "Corrigir selecionado". Exemplos: remover
+   nomeBeneficiario/nomeContratado (não existem na 4.03), inserir
+   regimeAtendimento=01, recalcular o hash, converter a data para
+   AAAA-MM-DD, inserir um campo faltante para você preencher.
+   Críticas novas: na versão 4 o elemento da versão chama-se "Padrao"
+   (não "versaoPadrao"). Esse nome é renomeado AUTOMATICAMENTE ao abrir
+   o arquivo, ao clicar em "Recalcular erros" e ao trocar a versão de
+   destino — sem precisar selecionar nem clicar em corrigir. O programa
+   recalcula o hash e mostra uma mensagem informativa azul ("Info") e
+   o mesmo registro na linha de status. Na direção contrária também:
+   com destino 3.x, "Padrao" vira "versaoPadrao" automaticamente. A
+   renomeação fica só no editor; o arquivo original em disco NÃO é
+   alterado até você usar "Salvar como…". Falta de
+   nomeContratadoSolicitante na guia SP/SADT e de
+   registroANS/numeroGuiaPrestador no cabecalhoGuia é erro, com
+   inserção do campo para preencher; e código que não existe mais na
+   versão 4 é apontado com o equivalente conhecido (tipoAtendimento
+   05 vira 23).
+   CAMPO EM BRANCO OU FALTANTE depende da obrigatoriedade: só é ERRO
+   se o campo for obrigatório. Campo opcional em branco vira só AVISO
+   amarelo (não invalida o arquivo, o selo continua verde) com opção
+   de remover o elemento vazio; campo opcional faltando não vira
+   crítica nenhuma. Obrigatórios criticados quando faltam ou estão em
+   branco: tipoTransacao, sequencialTransacao, dataRegistroTransacao,
+   horaRegistroTransacao, registroANS, Padrao/versaoPadrao (versão),
+   hash, numeroLote, numeroGuiaPrestador, nomeContratadoSolicitante
+   (guia SP/SADT), regimeAtendimento (na 4.03),
+   codigoPrestadorNaOperadora, numeroCarteira e CBOS. O CBOS, quando
+   presente, tem que estar preenchido: CBOS em branco é ERRO e a
+   correção é preencher o campo — a linha do CBOS NÃO pode ser
+   excluída. CBOS ausente não gera crítica. Opcionais conhecidos
+   (em branco = aviso): ausenciaCodValidacao e codValidacao. Dá para
+   mudar a classificação nas listas CAMPOS_OBRIGATORIOS /
+   CAMPOS_OPCIONAIS no começo do decvalidador.py. Qualquer outro campo
+   desconhecido em branco também é só aviso.
+6. Depois de editar o texto na mão (ou de corrigir), clique em
+   "Recalcular erros" para
+   reanalisar e atualizar o resumo e as mensagens.
+7. "Recalcular hash" recalcula o hash MD5 do arquivo a qualquer momento
+   (sempre recalcute depois de editar valores na mão).
+8. "Converter para a versão" aplica de uma vez os ajustes conhecidos
+   para a versão de destino escolhida no topo (padrão 4.03.00): troca a
+   versão (o nome versaoPadrao/Padrao já é ajustado automaticamente na
+   análise, conforme o item 5), troca
+   códigos extintos com equivalente conhecido (tipoAtendimento 05
+   para 23), remove nomeBeneficiario/nomeContratado na 4.03, insere
+   regimeAtendimento=01 onde falta e recalcula o hash.
+9. "Salvar como…" salva o arquivo, já sugerindo o nome com o sufixo da
+   versão (ex.: arquivo_v4.03.00.xml). Se ainda houver erros na lista,
+   ele pergunta se quer salvar mesmo assim.
+
+COMO O VALOR TOTAL É SOMADO
+---------------------------
+O programa soma os valores das guias para conferir o total:
+- Guia de consulta: soma o valorProcedimento de cada guia.
+- Guia SP/SADT com o bloco valorTotal: soma os componentes do bloco
+  (valorProcedimentos + valorDiarias + valorTaxasAlugueis +
+  valorMateriais + valorMedicamentos + valorOPME +
+  valorGasesMedicinais). O valorProcedimentos já representa os
+  procedimentos, então os itens executados não entram de novo.
+- Guia SP/SADT sem esse bloco: soma cada procedimentoExecutado pelo
+  valorTotal do item; se o item não tiver valorTotal, usa
+  valorUnitario × quantidadeExecutada.
+- Se a guia não tiver itens com valor, usa o valorTotalGeral dela.
+O valorTotalGeral da guia NÃO é somado junto com os itens (seria contar
+duas vezes): ele é o "valor informado", que o programa compara com a
+soma. Se informado e somado forem diferentes (inclusive informado
+zerado com guias com valor), aparece um erro com os dois valores e a
+diferença, e a correção "Ajustar valor total informado para a soma"
+troca o valorTotalGeral das guias divergentes pela soma delas — só se
+você selecionar o erro e clicar em "Corrigir selecionado".
+Guia de consulta NÃO tem campo de valor total: arquivo só de consultas
+não traz valorTotalGeral, e isso é o normal — não é erro nem aviso.
+Nesse caso o resumo mostra só a somatória das guias (as linhas "Valor
+informado" e "Diferença" nem aparecem), e o que se verifica no final é
+o hash: o selo abaixo do hash mostra "✓ confere" (verde) ou
+"✗ divergente" (vermelho). O erro de divergência de valor só aparece
+quando existe um valorTotalGeral informado diferente da soma.
+
+APROXIMAÇÃO DE VALORES
+----------------------
+Campo com valor pode vir com aproximação, e aí tem que corrigir:
+- Valor monetário (valorProcedimento, valorUnitario, valorTotal,
+  valorTotalGeral e os componentes do bloco valorTotal) tem que ter
+  no máximo 2 casas decimais. Valor como 95.005 ou 140.0001 vira ERRO
+  mostrando o valor encontrado e o corrigido; a correção
+  "Arredondar para 2 casas" arredonda no critério comercial
+  (95.005 vira 95.01) e recalcula o hash.
+- Se o total informado diferir da soma só por aproximação — até
+  R$ 0,01 (1 centavo) por guia divergente — a mensagem diz que é
+  diferença de aproximação/arredondamento e a correção ajusta o
+  total informado para a soma exata. Diferença maior é divergência
+  comum.
+- Em cada item executado, valorUnitario × quantidadeExecutada
+  (× reducaoAcrescimo, quando presente) tem que bater com o
+  valorTotal do item. Diferença de até 1 centavo é aproximação, com
+  correção do valorTotal do item para o produto arredondado a
+  2 casas; diferença maior é erro sem correção automática, para
+  conferir unitário, quantidade e total na mão.
+
+CUIDADOS
+--------
+- regimeAtendimento=01 significa ambulatorial. Se a guia for de
+  internação ou outro regime, troque o valor no editor antes de salvar.
+- Campo inserido com o texto PREENCHER precisa ser trocado pelo valor
+  certo; depois clique em "Recalcular erros" e "Recalcular hash".
+- O programa só conhece as regras já usadas no conversor (hash,
+  nomeBeneficiario/nomeContratado e regimeAtendimento na 4.03) e os
+  campos obrigatórios do cabeçalho. Ele NÃO substitui a validação
+  oficial da operadora/ANS: um arquivo sem erros aqui ainda pode ser
+  recusado por regras que o programa não conhece.
+- Guarde sempre o arquivo original sem alterar; salve a versão
+  corrigida com outro nome.
+
+LISTA DE CONFORMIDADE (TABELAS DE DOMÍNIO)
+------------------------------------------
+Campo que só aceita código de tabela é validado contra a lista: valor
+que não existe na tabela vira ERRO mostrando o valor encontrado, a
+linha e os valores válidos com a descrição. Ex.: CBOS que não existe
+retorna "CBOS inválido"; tipoAtendimento 99 também é apontado, com a
+lista da Tabela 50. Correção automática só quando há equivalência
+conhecida (tipoAtendimento 05 vira 23); nos outros casos você corrige
+o código no editor e clica em "Recalcular erros".
+
+Campos validados e suas tabelas:
+- tipoAtendimento — Tabela 50 (01 Remoção, 02 Pequena Cirurgia,
+  03 Outras Terapias, 04 Consulta, 08 Quimioterapia, 09 Radioterapia,
+  10 TRS, 13 Pequeno atendimento, 23 Exame)
+- tipoConsulta — Tabela 52 (1 Primeira, 2 Retorno, 3 Pré-natal,
+  4 Por encaminhamento)
+- caraterAtendimento — Tabela 23 (1 Eletivo, 2 Urgência/Emergência)
+- indicacaoAcidente — Tabela 36 (0 Trabalho, 1 Trânsito, 2 Outros,
+  9 Não Acidente)
+- regimeAtendimento — Tabela 76 (01 Ambulatorial, 02 Domiciliar,
+  03 Internação, 04 Pronto-socorro, 05 TELESSAÚDE)
+- conselhoProfissional — Tabela 26 (01 CRESS ... 06 CRM ... 15 CRTR)
+- UF — Tabela 59 (código numérico da unidade da federação, ex.:
+  35 São Paulo, 50 Mato Grosso do Sul, 98 Países Estrangeiros)
+- CBOS — Tabela 24 CBO completa da fonte (166 códigos de ocupações
+  de saúde, 6 dígitos; ex.: 225112 Médico Neurologista)
+- atendimentoRN — S ou N
+- ausenciaCodValidacao — Tabela 74 (motivos 1 a 7, quando preenchido)
+- grauPart — Tabela 35 (00 Cirurgião ... 13 Intensivista)
+- sexo — Tabela 43 (1 Masculino, 3 Feminino)
+- codigoTabela — Tabela 87 (relação das terminologias; ex.:
+  22 Procedimentos e eventos em saúde, 98 Tabela Própria de Pacotes)
+
+Código numérico é comparado sem o zero à esquerda (conselho 6 vale
+como 06 CRM), exceto o CBOS, que precisa ter exatamente 6 dígitos e
+existir na Tabela 24. Campo vazio não entra nesta validação (vale a
+regra da obrigatoriedade acima).
+
+Fonte das listas: Tabelas de Domínio do Padrão TISS versão 4.03.00
+(PDF hospedado pela CAMED, julho/2026):
+https://www.camed.com.br/storage/pages/tisstuss/manual-tiss-4-3.pdf
+Conferido também na ANS FHIR — Tabela 24 CBO:
+https://fhir-hm.ans.gov.br/CodeSystem-tuss-24.html e tipo de
+atendimento: https://fhir-hm.ans.gov.br/ValueSet-tipo-atendimento.html
+(versão 202309). Onde a lista antiga diverge do PDF 4.03, vale o PDF
+4.03 — é o caso do tipoAtendimento 05, que existia na lista antiga e
+não existe na versão 4 (equivalente: 23).
+
+Não validados por lista: tipoTransacao (a lista de valores não estava
+na fonte baixada; validar só ENVIO_LOTE_GUIAS daria falso positivo em
+outras mensagens) e codValidacao (é o token do beneficiário, não tem
+tabela de domínio). As listas ficam no dicionário DOMINIOS, no começo
+do decvalidador.py — dá para acrescentar campo ou código editando ali.
