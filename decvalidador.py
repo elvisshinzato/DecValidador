@@ -33,7 +33,7 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 ANS = "http://www.ans.gov.br/padroes/tiss/schemas"
 ET.register_namespace("ans", ANS)
-VERSAO_PROGRAMA = "1.5.3"
+VERSAO_PROGRAMA = "1.5.4"
 VERSOES = ["4.03.00", "4.02.00", "4.01.00", "4.00.01", "3.05.00", "3.04.01", "3.03.01"]
 
 URL_RELEASES_GITHUB = ("https://api.github.com/repos/elvisshinzato/"
@@ -6261,7 +6261,7 @@ def janela(caminho_inicial=None):
             janela_ed = tk.Toplevel(janela_guias)
             janela_ed.title("Edição de guia")
             janela_ed.configure(bg=FUNDO)
-            janela_ed.geometry("560x760")
+            janela_ed.geometry("560x640")
             janela_ed.columnconfigure(1, weight=1)
             tk.Label(janela_ed,
                      text="Altere os dados e clique em Salvar — não "
@@ -6273,15 +6273,15 @@ def janela(caminho_inicial=None):
             entradas = {}
             for i, (rotulo, campo) in enumerate(campos):
                 tk.Label(janela_ed, text=rotulo,
-                         font=("Segoe UI", 10, "bold"), fg=ROTULO,
+                         font=("Segoe UI", 8, "bold"), fg=ROTULO,
                          bg=FUNDO, anchor="w").grid(
                              row=i + 1, column=0, sticky="w",
                              padx=(14, 8), pady=5)
-                entrada = tk.Entry(janela_ed, font=("Segoe UI", 11),
+                entrada = tk.Entry(janela_ed, font=("Segoe UI", 9),
                                    relief="solid", bd=1)
                 entrada.insert(0, texto_de(guia, campo) or "")
                 entrada.grid(row=i + 1, column=1, sticky="ew",
-                             padx=(0, 14), pady=5, ipady=4)
+                             padx=(0, 14), pady=2, ipady=2)
                 entradas[campo] = entrada
             def salvar_edicao():
                 texto_atual = texto_editor()
