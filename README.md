@@ -26,7 +26,7 @@ para a caixa de entrada e aguarda a **validação do administrador**. Aprovada,
 a inscrição vale por **1 mês** (até o mesmo dia do mês seguinte); o cabeçalho
 mostra "Válido até DD/MM/AAAA". Vencida, a pessoa pede uma **nova inscrição**
 na mesma conta e volta para a validação. Sem internet, o programa aceita a
-última conferência válida por até **3 dias**. O administrador (elvisshinzato@gmail.com) vê o botão
+última conferência válida por até **3 dias**. Os administradores (elvisshinzato@gmail.com e shiynzato@gmail.com) veem o botão
 **"Inscrições"** para aprovar, recusar, bloquear ou prorrogar.
 
 ## O que ele faz
