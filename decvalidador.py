@@ -33,7 +33,7 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 ANS = "http://www.ans.gov.br/padroes/tiss/schemas"
 ET.register_namespace("ans", ANS)
-VERSAO_PROGRAMA = "1.4.5"
+VERSAO_PROGRAMA = "1.4.6"
 VERSOES = ["4.03.00", "4.02.00", "4.01.00", "4.00.01", "3.05.00", "3.04.01", "3.03.01"]
 
 URL_RELEASES_GITHUB = ("https://api.github.com/repos/elvisshinzato/"
@@ -1158,6 +1158,18 @@ def analisar(texto, versao_destino="4.03.00", nome="", tamanho=0,
             linha=linha))
         return None, problemas
 
+    # PREENCHER é marca nossa de campo inserido para completar: nunca
+    # pode passar como válido (ex.: codigoProcedimento PREENCHER).
+    for e in root.iter():
+        if (e.text or "").strip() == "PREENCHER":
+            problemas.append(problema(
+                "erro",
+                f"O campo {local(e.tag)} está com 'PREENCHER': falta "
+                "digitar o valor real. Clique na mensagem para ir à "
+                "linha, digite o código/valor certo e recalcule.",
+                None, "", local(e.tag),
+                linha=linha_campo(texto, local(e.tag)),
+                campo=local(e.tag)))
     resumo = resumo_arquivo(root, nome, tamanho or len(texto.encode("iso-8859-1", "replace")))
     versao_arquivo = texto_de(root, "versaoPadrao", "Padrao")
     versao_conhecida = bool(versao_arquivo and
