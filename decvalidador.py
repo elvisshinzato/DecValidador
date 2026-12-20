@@ -33,7 +33,7 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 ANS = "http://www.ans.gov.br/padroes/tiss/schemas"
 ET.register_namespace("ans", ANS)
-VERSAO_PROGRAMA = "1.3.1"
+VERSAO_PROGRAMA = "1.3.2"
 VERSOES = ["4.03.00", "4.02.00", "4.01.00", "4.00.01", "3.05.00", "3.04.01", "3.03.01"]
 
 URL_RELEASES_GITHUB = ("https://api.github.com/repos/elvisshinzato/"
@@ -88,7 +88,10 @@ def verificar_atualizacao_release(dados=None, versao_atual=None):
 # administrador nunca vai no programa.
 SUPABASE_URL = "https://yalfcfapyyxiaifedvgn.supabase.co"
 SUPABASE_CHAVE_PUBLICA = "sb_publishable_wTMlQqcWvRPBTUY_2ao1tw_W2E0_pIH"
-EMAIL_ADMINISTRADOR = "elvisshinzato@gmail.com"
+EMAILS_ADMINISTRADORES = frozenset({
+    "elvisshinzato@gmail.com",
+    "shiynzato@gmail.com",
+})
 TOLERANCIA_SEM_INTERNET_DIAS = 3
 
 
@@ -6025,7 +6028,7 @@ def janela(caminho_inicial=None):
         threading.Thread(target=executar, daemon=True).start()
 
     def eh_administrador(sessao):
-        return bool(sessao) and sessao.get("email") == EMAIL_ADMINISTRADOR
+        return bool(sessao) and (sessao.get("email") or "").lower() in EMAILS_ADMINISTRADORES
 
     def mostrar_cabecalho_conta():
         sessao = conta["sessao"]
