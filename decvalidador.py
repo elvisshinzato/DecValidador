@@ -33,7 +33,7 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 ANS = "http://www.ans.gov.br/padroes/tiss/schemas"
 ET.register_namespace("ans", ANS)
-VERSAO_PROGRAMA = "1.3.2"
+VERSAO_PROGRAMA = "1.4.0"
 VERSOES = ["4.03.00", "4.02.00", "4.01.00", "4.00.01", "3.05.00", "3.04.01", "3.03.01"]
 
 URL_RELEASES_GITHUB = ("https://api.github.com/repos/elvisshinzato/"
@@ -202,13 +202,34 @@ def conta_entrar(email, senha):
     return sessao
 
 
-def conta_criar(nome, email, senha):
+def normalizar_celular(celular):
+    digitos = re.sub(r"\D", "", celular or "")
+    if digitos.startswith("55") and len(digitos) in (12, 13):
+        digitos = digitos[2:]
+    return digitos
+
+
+def celular_valido(celular):
+    digitos = normalizar_celular(celular)
+    return len(digitos) in (10, 11) and digitos[:2] != "00"
+
+
+def conta_criar(nome, email, senha, empresa="", celular="",
+                whatsapp_autorizado=False):
     """Cria a conta; devolve sessão se já vier confirmada, senão None
-    (a pessoa digita o código de 6 dígitos do e-mail)."""
+    (a pessoa digita o código de 6 dígitos do e-mail). Empresa, celular
+    e o consentimento de WhatsApp vão nos metadados e são copiados para
+    a inscrição pelo banco, com a data do consentimento."""
+    from datetime import datetime, timezone
     dados = _supabase_json(
         "POST", "/auth/v1/signup",
         {"email": email.strip().lower(), "password": senha,
-         "data": {"nome": nome.strip()}})
+         "data": {"nome": nome.strip(), "empresa": empresa.strip(),
+                  "celular": normalizar_celular(celular),
+                  "whatsapp_autorizado": bool(whatsapp_autorizado),
+                  "whatsapp_autorizado_em": (
+                      datetime.now(timezone.utc).isoformat()
+                      if whatsapp_autorizado else None)}})
     return _sessao_da_resposta(dados)
 
 
@@ -281,8 +302,9 @@ def conta_pedir_renovacao(sessao):
 def admin_listar_inscricoes(sessao):
     dados = _supabase_json(
         "GET",
-        "/rest/v1/inscricoes?select=id,nome,email,status,solicitado_em,"
-        "aprovado_em,valido_ate,renovacao_solicitada_em"
+        "/rest/v1/inscricoes?select=id,nome,email,empresa,celular,"
+        "whatsapp_autorizado,whatsapp_autorizado_em,status,"
+        "solicitado_em,aprovado_em,valido_ate,renovacao_solicitada_em"
         "&order=solicitado_em.desc",
         token_acesso=sessao["access_token"])
     return dados if isinstance(dados, list) else []
@@ -5957,7 +5979,7 @@ def janela(caminho_inicial=None):
     tela_conta.rowconfigure(0, weight=1)
     cartao_conta = cartao(tela_conta)
     cartao_conta.grid(row=0, column=0, pady=24)
-    cartao_conta.configure(width=540, height=560)
+    cartao_conta.configure(width=540, height=660)
     cartao_conta.grid_propagate(False)
     cartao_conta.columnconfigure(0, weight=1)
     conteudo_conta = tk.Frame(cartao_conta, bg=CARTAO, padx=28, pady=22)
@@ -6188,9 +6210,21 @@ def janela(caminho_inicial=None):
         campo_nome = campo_conta(linha, "Seu nome")
         campo_email = campo_conta(linha + 2, "E-mail")
         campo_email.insert(0, email_inicial)
-        campo_senha = campo_conta(linha + 4, "Senha (mínimo 6 caracteres)",
+        campo_empresa = campo_conta(linha + 4, "Empresa / clínica")
+        campo_celular = campo_conta(linha + 6, "Celular (com DDD)")
+        campo_senha = campo_conta(linha + 8, "Senha (mínimo 6 caracteres)",
                                   mostrar="•")
-        aviso = aviso_conta(linha + 6)
+        whatsapp = tk.BooleanVar(value=False)
+        tk.Checkbutton(
+            conteudo_conta, variable=whatsapp,
+            text="Autorizo contato pelo WhatsApp neste celular para "
+                 "assuntos do DecValidador (suporte, validade e "
+                 "novidades). Posso revogar depois.",
+            font=("Segoe UI", 9), fg=ROTULO, bg=CARTAO, anchor="w",
+            justify="left", wraplength=440,
+            activebackground=CARTAO).grid(
+                row=linha + 10, column=0, sticky="ew", pady=(10, 0))
+        aviso = aviso_conta(linha + 11)
         if mensagem:
             aviso.configure(text=mensagem)
         botoes = []
@@ -6198,11 +6232,18 @@ def janela(caminho_inicial=None):
         def criar():
             nome = campo_nome.get().strip()
             email = campo_email.get().strip().lower()
+            empresa = campo_empresa.get().strip()
+            celular = campo_celular.get().strip()
             senha = campo_senha.get()
-            if not nome or not email or len(senha) < 6:
+            if not nome or not email or not empresa or len(senha) < 6:
                 aviso.configure(
-                    text="Preencha nome, e-mail e uma senha com pelo "
-                         "menos 6 caracteres.")
+                    text="Preencha nome, e-mail, empresa e uma senha "
+                         "com pelo menos 6 caracteres.")
+                return
+            if not celular_valido(celular):
+                aviso.configure(
+                    text="Confira o celular: informe DDD e número, "
+                         "por exemplo (67) 99999-9999.")
                 return
             for b in botoes:
                 b.definir_habilitado(False)
@@ -6220,10 +6261,12 @@ def janela(caminho_inicial=None):
                         "Conta criada. Digite o código de 6 dígitos "
                         "que enviamos para o seu e-mail.")
 
-            em_segundo_plano(lambda: conta_criar(nome, email, senha),
+            em_segundo_plano(lambda: conta_criar(
+                                 nome, email, senha, empresa, celular,
+                                 whatsapp.get()),
                              terminar)
 
-        botoes = botoes_conta(linha + 7, [
+        botoes = botoes_conta(linha + 12, [
             ("Criar conta", criar, True),
             ("Já tenho conta", lambda: mostrar_entrada(
                 "", campo_email.get().strip()), False)])
@@ -6441,7 +6484,7 @@ def janela(caminho_inicial=None):
         janela_admin = tk.Toplevel(app)
         janela_admin.title(f"DecValidador {VERSAO_PROGRAMA} — Inscrições")
         janela_admin.configure(bg=FUNDO)
-        janela_admin.geometry("860x560")
+        janela_admin.geometry("1040x560")
         janela_admin.minsize(760, 460)
         janela_admin.columnconfigure(0, weight=1)
         janela_admin.rowconfigure(1, weight=1)
@@ -6454,12 +6497,15 @@ def janela(caminho_inicial=None):
         quadro.grid(row=1, column=0, sticky="nsew", padx=12, pady=6)
         quadro.columnconfigure(0, weight=1)
         quadro.rowconfigure(0, weight=1)
-        colunas = ("nome", "email", "status", "solicitado", "valido")
+        colunas = ("nome", "email", "empresa", "celular", "whatsapp",
+                   "status", "solicitado", "valido")
         lista = ttk.Treeview(quadro, columns=colunas, show="headings",
                              selectmode="browse")
         for coluna, rotulo, largura in [
-                ("nome", "Nome", 180), ("email", "E-mail", 230),
-                ("status", "Situação", 120),
+                ("nome", "Nome", 150), ("email", "E-mail", 200),
+                ("empresa", "Empresa", 150), ("celular", "Celular", 120),
+                ("whatsapp", "WhatsApp", 130),
+                ("status", "Situação", 110),
                 ("solicitado", "Pedido em", 110),
                 ("valido", "Válido até", 110)]:
             lista.heading(coluna, text=rotulo)
@@ -6497,6 +6543,12 @@ def janela(caminho_inicial=None):
                         key=lambda i: ordem.get(i.get("status"), 9)):
                     lista.insert("", "end", iid=item["id"], values=(
                         item.get("nome") or "", item.get("email") or "",
+                        item.get("empresa") or "",
+                        item.get("celular") or "",
+                        ("Autorizado em " + formatar_data_br(
+                            item.get("whatsapp_autorizado_em"))
+                         if item.get("whatsapp_autorizado")
+                         else "Não autorizado"),
                         situacoes.get(item.get("status"),
                                       item.get("status") or ""),
                         formatar_data_br(item.get("solicitado_em")),
