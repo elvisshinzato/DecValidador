@@ -33,7 +33,7 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 ANS = "http://www.ans.gov.br/padroes/tiss/schemas"
 ET.register_namespace("ans", ANS)
-VERSAO_PROGRAMA = "1.5.4"
+VERSAO_PROGRAMA = "1.6.0"
 VERSOES = ["4.03.00", "4.02.00", "4.01.00", "4.00.01", "3.05.00", "3.04.01", "3.03.01"]
 
 URL_RELEASES_GITHUB = ("https://api.github.com/repos/elvisshinzato/"
@@ -4986,6 +4986,142 @@ def ler_arquivo(caminho):
 
 
 # ---------------------------------------------------------------- janela ----
+def gerar_pdf_guias(texto, caminho):
+    """PDF das guias nos modelos de impressão TISS: consulta, SP/SADT
+    (+ anexo de outras despesas) e honorário individual."""
+    root = ET.fromstring(texto.encode("iso-8859-1", "replace"))
+    registro_ans = texto_de(root, "registroANS") or ""
+    guias = [e for e in root.iter() if local(e.tag) in TIPOS_GUIA]
+    paginas = []
+    def campo(guia, rotulo, *nomes):
+        for nome in nomes:
+            v = texto_de(guia, nome)
+            if v:
+                return f"{rotulo}: {v}"
+        return f"{rotulo}:"
+    for guia in guias:
+        tipo = local(guia.tag)
+        titulo = {"guiaConsulta": "GUIA DE CONSULTA",
+                  "guiaSP-SADT": "GUIA DE SP/SADT",
+                  "guiaHonorarioIndividual": "GUIA DE HONORARIO INDIVIDUAL",
+                  "guiaResumoInternacao": "GUIA DE RESUMO DE INTERNACAO"}.get(
+                      tipo, TIPOS_GUIA[tipo].upper())
+        linhas = [titulo, "",
+                  f"1 - Registro ANS: {registro_ans}",
+                  campo(guia, "2 - No Guia no Prestador", "numeroGuiaPrestador"),
+                  campo(guia, "3 - No Guia Operadora", "numeroGuiaOperadora"),
+                  campo(guia, "Data da autorizacao", "dataAutorizacao"),
+                  campo(guia, "Senha", "senha"),
+                  campo(guia, "Validade da senha", "validadeSenha"), "",
+                  "Dados do Beneficiario",
+                  campo(guia, "Numero da carteira", "numeroCarteira"),
+                  campo(guia, "Validade da carteira", "validadeCarteira"),
+                  campo(guia, "Nome", "nomeBeneficiario"),
+                  campo(guia, "Atendimento a RN", "atendimentoRN"), "",
+                  "Dados do Contratado / Executante",
+                  campo(guia, "Codigo na operadora", "codigoPrestadorNaOperadora"),
+                  campo(guia, "Nome do contratado", "nomeContratado",
+                        "nomeContratadoSolicitante"),
+                  campo(guia, "Nome do profissional", "nomeProfissional"),
+                  campo(guia, "Conselho", "conselhoProfissional"),
+                  campo(guia, "Numero no conselho", "numeroConselhoProfissional"),
+                  campo(guia, "UF", "UF"),
+                  campo(guia, "Codigo CBO/CBOS", "codigoCBOS"), "",
+                  "Dados do Atendimento",
+                  campo(guia, "Data do atendimento", "dataAtendimento",
+                        "dataExecucao", "dataSolicitacao"),
+                  campo(guia, "Tipo de atendimento", "tipoAtendimento"),
+                  campo(guia, "Tipo de consulta", "tipoConsulta"),
+                  campo(guia, "Carater", "caraterAtendimento"),
+                  campo(guia, "Indicacao de acidente", "indicacaoAcidente"),
+                  campo(guia, "Regime", "regimeAtendimento"), ""]
+        procs = [e for e in guia.iter()
+                 if local(e.tag) == "procedimentoExecutado"]
+        if procs:
+            linhas.append("Procedimentos realizados")
+            linhas.append("Data        Tabela  Codigo        Qtd   Valor unit.   Valor total")
+            for pr in procs:
+                linhas.append(
+                    f"{(texto_de(pr,'dataExecucao') or ''):10}  "
+                    f"{(texto_de(pr,'codigoTabela') or ''):6}  "
+                    f"{(texto_de(pr,'codigoProcedimento') or ''):12}  "
+                    f"{(texto_de(pr,'quantidadeExecutada') or ''):4}  "
+                    f"{(texto_de(pr,'valorUnitario') or ''):12}  "
+                    f"{texto_de(pr,'valorTotal') or ''}")
+            linhas.append("")
+        despesas = [e for e in guia.iter() if local(e.tag) == "despesa"]
+        if despesas:
+            paginas.append(linhas)
+            linhas = ["ANEXO DE OUTRAS DESPESAS",
+                      f"1 - Registro ANS: {registro_ans}",
+                      campo(guia, "2 - No Guia Referenciada",
+                            "numeroGuiaPrestador"), "",
+                      "Despesas realizadas",
+                      "CD  Data        Tabela  Codigo        Qtd   Valor unit.   Valor total"]
+            for d in despesas:
+                linhas.append(
+                    f"{(texto_de(d,'codigoDespesa') or ''):3} "
+                    f"{(texto_de(d,'dataExecucao') or ''):10}  "
+                    f"{(texto_de(d,'codigoTabela') or ''):6}  "
+                    f"{(texto_de(d,'codigoProcedimento') or ''):12}  "
+                    f"{(texto_de(d,'quantidadeExecutada') or ''):4}  "
+                    f"{(texto_de(d,'valorUnitario') or ''):12}  "
+                    f"{texto_de(d,'valorTotal') or ''}")
+                desc = texto_de(d, "descricaoProcedimento")
+                if desc:
+                    linhas.append(f"    Descricao: {desc}")
+            linhas.append("")
+        vt = _filho(guia, "valorTotal")
+        if vt is not None and len(vt):
+            linhas.append("Totais")
+            for filho in vt:
+                linhas.append(f"{local(filho.tag)}: {(filho.text or '').strip()}")
+        paginas.append(linhas)
+    # PDF simples (Helvetica), uma guia por página
+    objetos = []
+    def obj(conteudo):
+        objetos.append(conteudo if isinstance(conteudo, bytes)
+                       else conteudo.encode("iso-8859-1", "replace"))
+        return len(objetos)
+    fonte = obj("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>")
+    paginas_ids = []
+    for linhas in paginas:
+        fluxo = ["BT /F1 13 Tf 40 800 Td"]
+        for i, linha in enumerate(linhas):
+            esc = linha.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
+            fluxo.append(f"({esc}) Tj")
+            fluxo.append("0 -16 Td" if i == 0 else "0 -13 Td")
+            if i == 0:
+                fluxo.append("/F1 10 Tf")
+        fluxo.append("ET")
+        dados = "\n".join(fluxo).encode("iso-8859-1", "replace")
+        conteudo = obj(b"<< /Length " + str(len(dados)).encode() +
+                       b" >>\nstream\n" + dados + b"\nendstream")
+        paginas_ids.append(obj(
+            f"<< /Type /Page /Parent 0 0 R /MediaBox [0 0 595 842] "
+            f"/Contents {conteudo} 0 R /Resources << /Font << /F1 {fonte} 0 R >> >> >>"))
+    kids = " ".join(f"{i} 0 R" for i in paginas_ids)
+    paginas_obj = obj(f"<< /Type /Pages /Kids [{kids}] /Count {len(paginas_ids)} >>")
+    for i in paginas_ids:
+        objetos[i - 1] = objetos[i - 1].replace(b"/Parent 0 0 R",
+                                                f"/Parent {paginas_obj} 0 R".encode())
+    catalogo = obj(f"<< /Type /Catalog /Pages {paginas_obj} 0 R >>")
+    saida = bytearray(b"%PDF-1.4\n")
+    offsets = []
+    for i, conteudo in enumerate(objetos, 1):
+        offsets.append(len(saida))
+        saida += f"{i} 0 obj\n".encode() + conteudo + b"\nendobj\n"
+    xref = len(saida)
+    saida += f"xref\n0 {len(objetos) + 1}\n0000000000 65535 f \n".encode()
+    for off in offsets:
+        saida += f"{off:010d} 00000 n \n".encode()
+    saida += (f"trailer\n<< /Size {len(objetos) + 1} /Root {catalogo} 0 R >>\n"
+              f"startxref\n{xref}\n%%EOF").encode()
+    with open(caminho, "wb") as f:
+        f.write(saida)
+    return len(paginas)
+
+
 def janela(caminho_inicial=None):
     import tkinter as tk
     from tkinter import filedialog, messagebox, ttk
@@ -6329,7 +6465,68 @@ def janela(caminho_inicial=None):
                                  padx=12, pady=(4, 0))
         botao(quadro_botoes_guias, "✏ Editar guia selecionada",
               editar_guia, LARANJA, "#ffffff", True,
-              largura_fixa=230, altura_fixa=36).pack(side="left")
+              largura_fixa=230, altura_fixa=36).pack(side="left", padx=(0, 8))
+        def remover_guia():
+            sel = lista.selection()
+            if not sel:
+                messagebox.showinfo("DecValidador",
+                                    "Selecione a guia a remover.")
+                return
+            indice = lista.index(sel[0])
+            numero = texto_de(guias[indice], "numeroGuiaPrestador") or "?"
+            if not messagebox.askyesno(
+                    "DecValidador",
+                    f"Remover a guia {numero} do arquivo?\n\n"
+                    "As demais guias continuam e podem ser enviadas. "
+                    "O hash é recalculado."):
+                return
+            texto_atual = texto_editor()
+            padrao_guias = "|".join(TIPOS_GUIA)
+            blocos = list(re.finditer(
+                r"<(?:\w+:)?(?:" + padrao_guias + r")(?:\s[^>]*)?>.*?"
+                r"</(?:\w+:)?(?:" + padrao_guias + r")>",
+                texto_atual, flags=re.DOTALL))
+            if indice >= len(blocos):
+                messagebox.showerror("DecValidador",
+                                     "Guia não encontrada no editor.")
+                return
+            m = blocos[indice]
+            novo = texto_atual[:m.start()] + texto_atual[m.end():]
+            # quantidadeGuias do lote acompanha a remoção
+            restantes = len(blocos) - 1
+            novo = re.sub(r"(<(?:\w+:)?quantidadeGuias(?:\s[^>]*)?>)[^<]*"
+                          r"(</(?:\w+:)?quantidadeGuias>)",
+                          lambda mm: mm.group(1) + str(restantes) + mm.group(2),
+                          novo, count=1)
+            novo, h = _recalcular_hash_texto(novo)
+            definir_texto(novo)
+            estado["alterado"] = True
+            janela_guias.destroy()
+            analisar_e_mostrar(
+                f"Guia {numero} removida; restam {restantes} guia(s). "
+                f"Hash recalculado: {h} (ainda não salvo)")
+        botao(quadro_botoes_guias, "🗑 Remover guia selecionada",
+              remover_guia, VERMELHO, "#ffffff", True,
+              largura_fixa=250, altura_fixa=36).pack(side="left", padx=(0, 8))
+        def gerar_pdf():
+            caminho = filedialog.asksaveasfilename(
+                title="Gerar PDF das guias",
+                defaultextension=".pdf",
+                filetypes=[("PDF", "*.pdf")])
+            if not caminho:
+                return
+            try:
+                n = gerar_pdf_guias(texto_editor(), caminho)
+            except Exception as e:
+                messagebox.showerror("DecValidador",
+                                     f"Não consegui gerar o PDF: {e}")
+                return
+            messagebox.showinfo(
+                "DecValidador",
+                f"PDF gerado com {n} página(s):\n{caminho}")
+        botao(quadro_botoes_guias, "🖨 Gerar PDF das guias",
+              gerar_pdf, AZUL, "#ffffff", True,
+              largura_fixa=220, altura_fixa=36).pack(side="left")
         tk.Label(janela_guias,
                  text=f"{len(guias)} guia(s) · total {fmt_brl(total)}",
                  font=("Segoe UI", 11, "bold"), fg=AZUL, bg=FUNDO,
