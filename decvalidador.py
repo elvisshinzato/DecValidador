@@ -33,7 +33,7 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 ANS = "http://www.ans.gov.br/padroes/tiss/schemas"
 ET.register_namespace("ans", ANS)
-VERSAO_PROGRAMA = "1.4.0"
+VERSAO_PROGRAMA = "1.4.1"
 VERSOES = ["4.03.00", "4.02.00", "4.01.00", "4.00.01", "3.05.00", "3.04.01", "3.03.01"]
 
 URL_RELEASES_GITHUB = ("https://api.github.com/repos/elvisshinzato/"
@@ -3979,6 +3979,22 @@ def analisar_com_normalizacao(texto, versao_destino="4.03.00", nome="",
                             re.fullmatch(r"\d+\.\d+\.\d+", apresentada)
                             else versao_destino)
     novo, info = normalizar_nome_versao(texto, versao_validando)
+    # nomeBeneficiario saiu na versão 4 (LGPD): remove direto, sem
+    # perguntar nem virar erro; só informa (regra de Elvis, 20/12/2026).
+    info_nome = None
+    if versao_validando.startswith("4."):
+        novo, n_nome = _remover_campo(novo, "nomeBeneficiario")
+        if n_nome:
+            novo, h = _recalcular_hash_texto(novo)
+            info_nome = problema(
+                "info",
+                f"Informação: removidos {n_nome} nomeBeneficiario "
+                f"automaticamente — o campo não existe na versão "
+                f"{versao_validando} (LGPD). Hash recalculado: {h}. "
+                "A alteração está só no editor; o arquivo em disco "
+                "não foi alterado até você salvar.",
+                None, "", "nomeBeneficiario",
+                linha=None, campo="nomeBeneficiario")
     novo, info_zero = normalizar_zeros_dominio(novo)
     # sequencialItem faltante/repetido/fora de ordem: corrige já ao
     # abrir/analisar (e também na conversão), sem perguntar, porque é
@@ -3999,7 +4015,7 @@ def analisar_com_normalizacao(texto, versao_destino="4.03.00", nome="",
             campo="sequencialItem")
     resumo, problemas = analisar(novo, versao_destino, nome, tamanho,
                                  versao_validacao=versao_validacao)
-    infos = [i for i in (info, info_zero, info_seq) if i]
+    infos = [i for i in (info, info_nome, info_zero, info_seq) if i]
     if infos:
         problemas = ordenar_problemas(infos + problemas)
     return novo, resumo, problemas
@@ -4588,8 +4604,14 @@ def aplicar_acao(texto, acao, versao_destino="4.03.00"):
                     if n:
                         descricoes.append(
                             f"{campo} {antigo} trocado para {novo_valor} em {n} guia(s)")
+        if versao_destino.startswith("4."):
+            novo, n = _remover_campo(novo, "nomeBeneficiario")
+            if n:
+                descricoes.append(
+                    f"removidos {n} nomeBeneficiario (não existe na "
+                    "versão 4, LGPD)")
         if versao_destino >= "4.03":
-            for campo in ("nomeBeneficiario", "nomeContratado"):
+            for campo in ("nomeContratado",):
                 novo, n = _remover_campo(novo, campo)
                 if n:
                     descricoes.append(f"removidos {n} {campo}")
