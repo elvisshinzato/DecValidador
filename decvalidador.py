@@ -33,7 +33,7 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 ANS = "http://www.ans.gov.br/padroes/tiss/schemas"
 ET.register_namespace("ans", ANS)
-VERSAO_PROGRAMA = "1.6.10"
+VERSAO_PROGRAMA = "1.7.0"
 VERSOES = ["4.03.00", "4.02.00", "4.01.00", "4.00.01", "3.05.00", "3.04.01", "3.03.01"]
 
 URL_RELEASES_GITHUB = ("https://api.github.com/repos/elvisshinzato/"
@@ -5554,7 +5554,7 @@ def janela(caminho_inicial=None):
     # barra, selo, mensagens, botões e status têm altura própria e ficam
     # sempre visíveis, mesmo em 1366x768.
     app.columnconfigure(0, weight=1)
-    app.rowconfigure(2, weight=1)
+    app.rowconfigure(3, weight=1)
 
     estado = {"caminho": None, "nome": "", "problemas": [], "alterado": False,
               "versao_validacao": None, "resumo": None, "dominio": None,
@@ -5898,6 +5898,79 @@ def janela(caminho_inicial=None):
     # ---- Selo de validade (faixa arredondada) ----------------------------
     selo = tk.Canvas(app, height=36, bg=FUNDO, highlightthickness=0, bd=0)
     selo.grid(row=1, column=0, sticky="ew", padx=10, pady=(7, 0))
+    # Abas de arquivos abertos (vários lotes ao mesmo tempo, como no
+    # concorrente): cada aba guarda texto e estado do seu arquivo.
+    quadro_abas = tk.Frame(app, bg=FUNDO)
+    quadro_abas.grid(row=2, column=0, sticky="ew", padx=10, pady=(4, 0))
+    abas_abertas = []  # [{caminho, nome, texto, alterado, versao_validacao}]
+    aba_atual = [None]
+    def redesenhar_abas():
+        for filho in quadro_abas.winfo_children():
+            filho.destroy()
+        for i, aba in enumerate(abas_abertas):
+            ativa = i == aba_atual[0]
+            rotulo = ("● " if aba["alterado"] else "") + aba["nome"]
+            b = botao(quadro_abas, rotulo,
+                      lambda i=i: trocar_aba(i),
+                      AZUL if ativa else CARTAO,
+                      "#ffffff" if ativa else AZUL, ativa,
+                      largura_fixa=min(220, 40 + len(rotulo) * 7),
+                      altura_fixa=28)
+            b.pack(side="left", padx=(0, 2))
+            bx = botao(quadro_abas, "✕", lambda i=i: fechar_aba(i),
+                       VERMELHO if ativa else CARTAO,
+                       "#ffffff" if ativa else VERMELHO, True,
+                       largura_fixa=26, altura_fixa=28)
+            bx.pack(side="left", padx=(0, 8))
+    def guardar_aba_atual():
+        if aba_atual[0] is not None and abas_abertas:
+            aba = abas_abertas[aba_atual[0]]
+            aba["texto"] = texto_editor()
+            aba["alterado"] = estado["alterado"]
+            aba["versao_validacao"] = estado.get("versao_validacao")
+    def trocar_aba(i):
+        if i == aba_atual[0]:
+            return
+        guardar_aba_atual()
+        aba_atual[0] = i
+        aba = abas_abertas[i]
+        estado["caminho"] = aba["caminho"]
+        estado["nome"] = aba["nome"]
+        estado["versao_validacao"] = aba.get("versao_validacao")
+        estado["info_sequencial"] = None
+        app.title(f"DecValidador {VERSAO_PROGRAMA} - [{aba['nome']}]")
+        definir_texto(aba["texto"])
+        estado["alterado"] = aba["alterado"]
+        redesenhar_abas()
+        analisar_e_mostrar(f"Arquivo {aba['nome']} (aba {i + 1} de "
+                           f"{len(abas_abertas)}).")
+    def fechar_aba(i):
+        guardar_aba_atual()
+        aba = abas_abertas[i]
+        if aba["alterado"] and not messagebox.askyesno(
+                "DecValidador",
+                f"{aba['nome']} tem alterações não salvas. Fechar mesmo assim?"):
+            return
+        del abas_abertas[i]
+        if not abas_abertas:
+            aba_atual[0] = None
+            estado["caminho"] = None
+            estado["nome"] = ""
+            definir_texto("")
+            redesenhar_abas()
+            analisar_e_mostrar("Nenhum arquivo aberto.")
+            return
+        aba_atual[0] = min(i, len(abas_abertas) - 1)
+        aba = abas_abertas[aba_atual[0]]
+        estado["caminho"] = aba["caminho"]
+        estado["nome"] = aba["nome"]
+        estado["versao_validacao"] = aba.get("versao_validacao")
+        estado["info_sequencial"] = None
+        app.title(f"DecValidador {VERSAO_PROGRAMA} - [{aba['nome']}]")
+        definir_texto(aba["texto"])
+        estado["alterado"] = aba["alterado"]
+        redesenhar_abas()
+        analisar_e_mostrar(f"Arquivo {aba['nome']}.")
     estado["selo"] = ("Abra um arquivo XML para começar.", ROTULO, CINZA_FUNDO)
 
     def desenhar_selo(_evento=None):
@@ -5936,7 +6009,7 @@ def janela(caminho_inicial=None):
 
     # ---- Área principal: resumo | editor --------------------------------
     principal = tk.Frame(app, bg=FUNDO)
-    principal.grid(row=2, column=0, sticky="nsew", padx=10, pady=7)
+    principal.grid(row=3, column=0, sticky="nsew", padx=10, pady=7)
     principal.columnconfigure(0, weight=0, minsize=300)
     principal.columnconfigure(1, weight=1)
     principal.rowconfigure(0, weight=1)
@@ -6049,7 +6122,7 @@ def janela(caminho_inicial=None):
 
     # ---- Painel inferior: mensagens | tabela de domínio -----------------
     inferior = tk.Frame(app, bg=FUNDO, height=364)
-    inferior.grid(row=3, column=0, sticky="ew", padx=10)
+    inferior.grid(row=4, column=0, sticky="ew", padx=10)
     inferior.grid_propagate(False)  # altura fixa: clicar num erro nao empurra a tela
     inferior.columnconfigure(0, weight=1)
     inferior.columnconfigure(1, weight=0, minsize=430)
@@ -6221,11 +6294,11 @@ def janela(caminho_inicial=None):
 
     # ---- Botões e status (sempre visíveis) -------------------------------
     botoes = tk.Frame(app, bg=FUNDO, padx=10, pady=6)
-    botoes.grid(row=4, column=0, sticky="ew")
+    botoes.grid(row=5, column=0, sticky="ew")
     status = tk.Label(app, text="Abra um arquivo XML para começar.",
                       font=("Segoe UI", 9), fg=ROTULO, bg=FUNDO,
                       anchor="w", padx=12, justify="left", wraplength=1330)
-    status.grid(row=5, column=0, sticky="ew", pady=(0, 5))
+    status.grid(row=6, column=0, sticky="ew", pady=(0, 5))
 
     def texto_editor():
         return editor.get("1.0", "end-1c")
@@ -6727,23 +6800,38 @@ def janela(caminho_inicial=None):
             editor.focus_set()
 
     def abrir(caminho=None):
-        caminho = caminho or filedialog.askopenfilename(
-            title="Abrir arquivo TISS",
-            filetypes=[("Arquivos TISS", "*.xml *.zip"), ("Todos", "*.*")])
-        if not caminho:
+        caminhos = [caminho] if caminho else list(
+            filedialog.askopenfilenames(
+                title="Abrir arquivo(s) TISS — pode selecionar vários",
+                filetypes=[("Arquivos TISS", "*.xml *.zip"),
+                           ("Todos", "*.*")]))
+        if not caminhos:
             return
-        try:
-            texto, nome = ler_arquivo(caminho)
-        except Exception as e:
-            messagebox.showerror("DecValidador", f"Não consegui abrir: {e}")
+        guardar_aba_atual()
+        for caminho in caminhos:
+            try:
+                texto, nome = ler_arquivo(caminho)
+            except Exception as e:
+                messagebox.showerror("DecValidador",
+                                     f"Não consegui abrir {caminho}: {e}")
+                continue
+            abas_abertas.append({"caminho": caminho, "nome": nome,
+                                 "texto": texto, "alterado": False,
+                                 "versao_validacao": None})
+        if not abas_abertas:
             return
-        estado["caminho"] = caminho
-        estado["nome"] = nome
-        estado["versao_validacao"] = None  # valida na versão apresentada
+        aba_atual[0] = len(abas_abertas) - 1
+        aba = abas_abertas[aba_atual[0]]
+        estado["caminho"] = aba["caminho"]
+        estado["nome"] = aba["nome"]
+        estado["versao_validacao"] = None
         estado["info_sequencial"] = None
-        app.title(f"DecValidador {VERSAO_PROGRAMA} - [{nome}]")
-        definir_texto(texto)
-        analisar_e_mostrar(f"Arquivo {nome} aberto e analisado.")
+        app.title(f"DecValidador {VERSAO_PROGRAMA} - [{aba['nome']}]")
+        definir_texto(aba["texto"])
+        redesenhar_abas()
+        analisar_e_mostrar(
+            f"Arquivo {aba['nome']} aberto e analisado "
+            f"({len(abas_abertas)} aba(s) aberta(s)).")
 
     def salvar():
         if not texto_editor().strip():
@@ -7236,7 +7324,7 @@ def janela(caminho_inicial=None):
     # O cabeçalho (DecMed, Suporte, Verificar atualizações) continua
     # visível; a área do validador só abre com inscrição válida.
     tela_conta = tk.Frame(app, bg=FUNDO)
-    tela_conta.grid(row=1, column=0, rowspan=5, sticky="nsew")
+    tela_conta.grid(row=1, column=0, rowspan=6, sticky="nsew")
     tela_conta.columnconfigure(0, weight=1)
     tela_conta.rowconfigure(0, weight=1)
     cartao_conta = cartao(tela_conta)
