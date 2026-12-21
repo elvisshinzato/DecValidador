@@ -33,7 +33,7 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 ANS = "http://www.ans.gov.br/padroes/tiss/schemas"
 ET.register_namespace("ans", ANS)
-VERSAO_PROGRAMA = "1.7.3"
+VERSAO_PROGRAMA = "1.7.4"
 VERSOES = ["4.03.00", "4.02.00", "4.01.00", "4.00.01", "3.05.00", "3.04.01", "3.03.01"]
 
 URL_RELEASES_GITHUB = ("https://api.github.com/repos/elvisshinzato/"
@@ -7024,12 +7024,110 @@ def janela(caminho_inicial=None):
                          bg=FUNDO, anchor="w").grid(
                              row=i + 1, column=0, sticky="w",
                              padx=(14, 8), pady=5)
-                entrada = tk.Entry(janela_ed, font=("Segoe UI", 9),
-                                   relief="solid", bd=1)
-                entrada.insert(0, texto_de(guia, campo) or "")
+                atual = texto_de(guia, campo) or ""
+                # Campo com tabela de domínio vira lista só com os
+                # códigos válidos (CBOS, regime, tipo...): escolher,
+                # não digitar — evita erro (pedido de Elvis 20/12).
+                dominio = DOMINIOS.get(campo)
+                if campo == "atendimentoRN":
+                    dominio = {"valores": {"S": "Sim", "N": "Não"}}
+                if dominio:
+                    opcoes = [f"{c} - {d}" for c, d in
+                              dominio["valores"].items()]
+                    entrada = ttk.Combobox(janela_ed, values=opcoes,
+                                           font=("Segoe UI", 9),
+                                           state="readonly")
+                    for op in opcoes:
+                        if op.split(" - ")[0] == atual:
+                            entrada.set(op)
+                            break
+                    entrada.get_codigo = lambda e=entrada: \
+                        e.get().split(" - ")[0] if e.get() else ""
+                else:
+                    entrada = tk.Entry(janela_ed, font=("Segoe UI", 9),
+                                       relief="solid", bd=1)
+                    entrada.insert(0, atual)
+                    entrada.get_codigo = entrada.get
                 entrada.grid(row=i + 1, column=1, sticky="ew",
                              padx=(0, 14), pady=2, ipady=2)
                 entradas[campo] = entrada
+                if campo.startswith("data") or campo == "validadeSenha":
+                    def abrir_calendario(entrada=entrada):
+                        import calendar as _cal
+                        from datetime import date as _date
+                        jan = tk.Toplevel(janela_ed)
+                        jan.title("Escolher data")
+                        jan.configure(bg=FUNDO)
+                        hoje = _date.today()
+                        estado_cal = {"ano": hoje.year, "mes": hoje.month}
+                        titulo_cal = tk.Label(jan, font=("Segoe UI", 11,
+                                                         "bold"),
+                                              fg=AZUL, bg=FUNDO)
+                        titulo_cal.grid(row=0, column=1, columnspan=5,
+                                        pady=6)
+                        def desenhar_cal():
+                            for w in jan.grid_slaves():
+                                if int(w.grid_info()["row"]) >= 2:
+                                    w.destroy()
+                            meses = ["", "Janeiro", "Fevereiro", "Março",
+                                     "Abril", "Maio", "Junho", "Julho",
+                                     "Agosto", "Setembro", "Outubro",
+                                     "Novembro", "Dezembro"]
+                            titulo_cal.configure(
+                                text=f"{meses[estado_cal['mes']]} "
+                                     f"{estado_cal['ano']}")
+                            for j, d in enumerate(
+                                    ["Seg", "Ter", "Qua", "Qui", "Sex",
+                                     "Sáb", "Dom"]):
+                                tk.Label(jan, text=d,
+                                         font=("Segoe UI", 8, "bold"),
+                                         fg=ROTULO, bg=FUNDO).grid(
+                                             row=1, column=j, padx=3)
+                            semanas = _cal.monthcalendar(
+                                estado_cal["ano"], estado_cal["mes"])
+                            for r, semana in enumerate(semanas):
+                                for j, dia in enumerate(semana):
+                                    if not dia:
+                                        continue
+                                    def escolher(dia=dia):
+                                        entrada.delete(0, "end")
+                                        entrada.insert(
+                                            0, f"{estado_cal['ano']:04d}-"
+                                               f"{estado_cal['mes']:02d}-"
+                                               f"{dia:02d}")
+                                        jan.destroy()
+                                    botao(jan, str(dia), escolher,
+                                          VERDE if (dia == hoje.day and
+                                                    estado_cal["mes"] ==
+                                                    hoje.month and
+                                                    estado_cal["ano"] ==
+                                                    hoje.year) else CARTAO,
+                                          "#ffffff" if dia == hoje.day
+                                          else AZUL, True,
+                                          largura_fixa=38,
+                                          altura_fixa=28).grid(
+                                              row=r + 2, column=j,
+                                              padx=2, pady=2)
+                        def navegar(delta):
+                            estado_cal["mes"] += delta
+                            if estado_cal["mes"] < 1:
+                                estado_cal["mes"] = 12
+                                estado_cal["ano"] -= 1
+                            if estado_cal["mes"] > 12:
+                                estado_cal["mes"] = 1
+                                estado_cal["ano"] += 1
+                            desenhar_cal()
+                        botao(jan, "◀", lambda: navegar(-1), CARTAO, AZUL,
+                              True, largura_fixa=38, altura_fixa=28).grid(
+                                  row=0, column=0, pady=6)
+                        botao(jan, "▶", lambda: navegar(1), CARTAO, AZUL,
+                              True, largura_fixa=38, altura_fixa=28).grid(
+                                  row=0, column=6, pady=6)
+                        desenhar_cal()
+                    botao(janela_ed, "📅", abrir_calendario, CARTAO, AZUL,
+                          True, largura_fixa=40,
+                          altura_fixa=26).grid(row=i + 1, column=1,
+                                               sticky="e", padx=(0, 18))
             # Itens da guia: procedimentos, materiais, medicamentos,
             # taxas — editar código/qtd/valor/descrição ou remover.
             itens_guia = [e for e in guia.iter()
@@ -7142,7 +7240,7 @@ def janela(caminho_inicial=None):
                 m = blocos[indice]
                 bloco = m.group(0)
                 for _rotulo, campo in campos:
-                    valor = entradas[campo].get().strip()
+                    valor = entradas[campo].get_codigo().strip()
                     if re.search(r"<(?:\w+:)?" + campo + r"(?:\s[^>]*)?>",
                                  bloco):
                         bloco = re.sub(
