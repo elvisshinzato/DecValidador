@@ -33,7 +33,7 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 ANS = "http://www.ans.gov.br/padroes/tiss/schemas"
 ET.register_namespace("ans", ANS)
-VERSAO_PROGRAMA = "1.6.6"
+VERSAO_PROGRAMA = "1.6.7"
 VERSOES = ["4.03.00", "4.02.00", "4.01.00", "4.00.01", "3.05.00", "3.04.01", "3.03.01"]
 
 URL_RELEASES_GITHUB = ("https://api.github.com/repos/elvisshinzato/"
@@ -6199,8 +6199,23 @@ def janela(caminho_inicial=None):
         _b.definir_habilitado(False)
     # Consertos do erro estrutural selecionado (remover / substituir /
     # inserir / mover), um botão por opção — nada sem o clique dele.
+    quadro_valor_livre = tk.Frame(painel_dom, bg=CARTAO)
+    quadro_valor_livre.grid(row=5, column=0, sticky="ew", padx=12,
+                            pady=(0, 6))
+    tk.Label(quadro_valor_livre,
+             text="Ou escreva o valor do campo selecionado:",
+             font=("Segoe UI", 8, "bold"), fg=ROTULO, bg=CARTAO,
+             anchor="w").pack(anchor="w")
+    valor_livre = tk.Entry(quadro_valor_livre, font=("Segoe UI", 10),
+                           relief="solid", bd=1)
+    valor_livre.pack(fill="x", pady=(2, 4), ipady=3)
+    botao_valor_livre = botao(
+        quadro_valor_livre, "✔ Aplicar valor escrito",
+        lambda: aplicar_valor_livre(), VERDE, "#ffffff", True,
+        largura_fixa=200, altura_fixa=34)
+    botao_valor_livre.pack(anchor="w")
     quadro_consertos = tk.Frame(painel_dom, bg=CARTAO)
-    quadro_consertos.grid(row=5, column=0, sticky="ew", padx=12, pady=(0, 10))
+    quadro_consertos.grid(row=6, column=0, sticky="ew", padx=12, pady=(0, 10))
 
     # ---- Botões e status (sempre visíveis) -------------------------------
     botoes = tk.Frame(app, bg=FUNDO, padx=10, pady=6)
@@ -6382,6 +6397,56 @@ def janela(caminho_inicial=None):
         indice = int(sel[0])
         return estado["problemas"][indice] if indice < len(estado["problemas"]) else None
 
+    def aplicar_valor_livre():
+        pr = problema_selecionado()
+        valor = valor_livre.get().strip()
+        if not pr or not pr.get("campo"):
+            messagebox.showinfo("DecValidador",
+                                "Selecione um erro de campo na lista.")
+            return
+        if not valor:
+            messagebox.showinfo("DecValidador", "Escreva o valor primeiro.")
+            return
+        campo = pr["campo"]
+        texto = texto_editor()
+        linhas = texto.splitlines(True)
+        # Tag respeita o tipo: CNPJ (14 dígitos) vira cnpjExecutante,
+        # CPF (11) cpfExecutante, outro código codigonaOperadora.
+        digitos = re.sub(r"\D", "", valor)
+        nova_tag = campo
+        if campo in ("codigonaOperadora", "cnpjExecutante", "cpfExecutante",
+                     "codigoPrestadorNaOperadora"):
+            if len(digitos) == 14:
+                nova_tag = "cnpjExecutante"
+            elif len(digitos) == 11:
+                nova_tag = "cpfExecutante"
+            else:
+                nova_tag = "codigonaOperadora"
+        linha_alvo = pr.get("linha")
+        if linha_alvo and 1 <= linha_alvo <= len(linhas):
+            linhas[linha_alvo - 1] = re.sub(
+                r"<(\w+:)?" + campo + r"(\s[^>]*)?>[^<]*</(\w+:)?" + campo + r">",
+                lambda m: f"<{m.group(1) or ''}{nova_tag}>{valor}"
+                          f"</{m.group(3) or ''}{nova_tag}>",
+                linhas[linha_alvo - 1], count=1)
+            novo = "".join(linhas)
+        else:
+            novo = re.sub(
+                r"<(\w+:)?" + campo + r"(\s[^>]*)?>[^<]*</(\w+:)?" + campo + r">",
+                lambda m: f"<{m.group(1) or ''}{nova_tag}>{valor}"
+                          f"</{m.group(3) or ''}{nova_tag}>",
+                texto, count=1)
+        if novo == texto:
+            messagebox.showerror("DecValidador",
+                                 f"Não achei a linha de {campo} no editor.")
+            return
+        novo, h = _recalcular_hash_texto(novo)
+        definir_texto(novo)
+        estado["alterado"] = True
+        analisar_e_mostrar(
+            f"{nova_tag} preenchido com {valor}. Hash recalculado: {h} "
+            "(ainda não salvo)")
+
     def mostrar_dominio(pr):
         """Mostra no painel da direita a tabela de domínio do campo do
         erro selecionado (ou a orientação de como resolver)."""
@@ -6400,6 +6465,14 @@ def janela(caminho_inicial=None):
             _b.bind("<MouseWheel>", _rolar_painel_dom)
         tela_dom.yview_moveto(0)  # trocar de erro volta a barrinha ao topo
         campo = (pr or {}).get("campo")
+        valor_livre.delete(0, "end")
+        if pr and campo and campo not in DOMINIOS:
+            titulo_dom.configure(text=f"Campo {campo}")
+            orientacao_dom.configure(
+                text="Escreva o valor certo no campo abaixo e clique em "
+                     "'Aplicar valor escrito'. Se for CNPJ (14 dígitos) a "
+                     "tag vira cnpjExecutante; CPF (11) vira cpfExecutante; "
+                     "outro código fica codigonaOperadora.")
         if pr and campo == "versaoPadrao" and pr["acao"] == "inserir_versao":
             estado["dominio"] = {"campo": campo, "pr": pr,
                                  "valores": [(v, "versão do padrão TISS")
