@@ -33,7 +33,7 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 ANS = "http://www.ans.gov.br/padroes/tiss/schemas"
 ET.register_namespace("ans", ANS)
-VERSAO_PROGRAMA = "1.7.10"
+VERSAO_PROGRAMA = "1.7.11"
 VERSOES = ["4.03.00", "4.02.00", "4.01.00", "4.00.01", "3.05.00", "3.04.01", "3.03.01"]
 
 URL_RELEASES_GITHUB = ("https://api.github.com/repos/elvisshinzato/"
@@ -5896,13 +5896,21 @@ def janela(caminho_inicial=None):
     def abrir_suporte():
         email = "elvisshinzato@gmail.com"
         assunto = f"Suporte DecValidador {VERSAO_PROGRAMA}"
+        abriu = False
         try:
+            import os as _os
             import urllib.parse
-            import webbrowser
-            abriu = webbrowser.open(
+            _os.startfile(
                 f"mailto:{email}?subject={urllib.parse.quote(assunto)}")
+            abriu = True
         except Exception:
-            abriu = False
+            try:
+                import urllib.parse
+                import webbrowser
+                abriu = webbrowser.open(
+                    f"mailto:{email}?subject={urllib.parse.quote(assunto)}")
+            except Exception:
+                abriu = False
         if not abriu:
             # sem programa de e-mail: mostra o endereço para copiar
             try:
