@@ -33,7 +33,7 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 ANS = "http://www.ans.gov.br/padroes/tiss/schemas"
 ET.register_namespace("ans", ANS)
-VERSAO_PROGRAMA = "1.6.8"
+VERSAO_PROGRAMA = "1.6.9"
 VERSOES = ["4.03.00", "4.02.00", "4.01.00", "4.00.01", "3.05.00", "3.04.01", "3.03.01"]
 
 URL_RELEASES_GITHUB = ("https://api.github.com/repos/elvisshinzato/"
@@ -5993,7 +5993,7 @@ def janela(caminho_inicial=None):
         if chave == "hash":
             fonte = ("Segoe UI", 8, "italic")
         elif chave == "hash_status":
-            fonte = ("Segoe UI", 9, "bold")
+            fonte = ("Segoe UI", 9, "bold italic")
         else:
             fonte = ("Segoe UI", 8)
         valor = tk.Label(esquerda, text="—", font=fonte, fg=TEXTO, bg=CARTAO,
@@ -6303,6 +6303,9 @@ def janela(caminho_inicial=None):
                 if chave == "tamanho":
                     valor = f"{valor / 1024:.2f} KB ({valor} bytes)".replace(".", ",")
                 elif chave == "hash_status":
+                    rotulos[chave].configure(
+                        fg=VERDE if resumo["hash_confere"] else VERMELHO)
+                elif chave == "hash":
                     rotulos[chave].configure(
                         fg=VERDE if resumo["hash_confere"] else VERMELHO)
                 elif chave in ("valor_somado", "valor_informado", "valor_diferenca"):
