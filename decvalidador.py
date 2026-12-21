@@ -33,7 +33,7 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 ANS = "http://www.ans.gov.br/padroes/tiss/schemas"
 ET.register_namespace("ans", ANS)
-VERSAO_PROGRAMA = "1.7.15"
+VERSAO_PROGRAMA = "1.7.16"
 VERSOES = ["4.03.00", "4.02.00", "4.01.00", "4.00.01", "3.05.00", "3.04.01", "3.03.01"]
 
 URL_RELEASES_GITHUB = ("https://api.github.com/repos/elvisshinzato/"
@@ -5900,7 +5900,8 @@ def janela(caminho_inicial=None):
         jan = tk.Toplevel(app)
         jan.title("Suporte DecValidador")
         jan.configure(bg=FUNDO)
-        jan.geometry("520x560")
+        largura_tela = jan.winfo_screenwidth()
+        jan.geometry(f"520x560+{max(0, largura_tela - 545)}+60")
         jan.columnconfigure(1, weight=1)
         tk.Label(jan, text="Fale com o suporte DecMed",
                  font=("Segoe UI", 13, "bold italic"), fg=AZUL,
