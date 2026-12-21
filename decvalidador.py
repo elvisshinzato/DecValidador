@@ -33,7 +33,7 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 ANS = "http://www.ans.gov.br/padroes/tiss/schemas"
 ET.register_namespace("ans", ANS)
-VERSAO_PROGRAMA = "1.7.9"
+VERSAO_PROGRAMA = "1.7.10"
 VERSOES = ["4.03.00", "4.02.00", "4.01.00", "4.00.01", "3.05.00", "3.04.01", "3.03.01"]
 
 URL_RELEASES_GITHUB = ("https://api.github.com/repos/elvisshinzato/"
@@ -6655,10 +6655,53 @@ def janela(caminho_inicial=None):
                 lambda m: f"<{m.group(1) or ''}{nova_tag}>{valor}"
                           f"</{m.group(3) or ''}{nova_tag}>",
                 texto)
-            if not n:
+            # Inserir também onde o campo falta (ex.: cada guia sem
+            # codigoPrestadorNaOperadora): antes de nomeContratado
+            # dentro de contratadoExecutante que ainda não tem o campo.
+            inseridos = 0
+            if campo in ("codigoPrestadorNaOperadora", "codigonaOperadora",
+                         "cnpjExecutante", "cpfExecutante"):
+                linhas2 = novo.splitlines(True)
+                saida = []
+                dentro_executante = False
+                bloco_tem_campo = False
+                bloco = []
+                for linha in linhas2:
+                    if "<ans:contratadoExecutante>" in linha or \
+                            "<contratadoExecutante>" in linha:
+                        dentro_executante = True
+                        bloco = [linha]
+                        bloco_tem_campo = False
+                        continue
+                    if dentro_executante:
+                        bloco.append(linha)
+                        if campo in linha or "codigoPrestadorNaOperadora" in linha \
+                                or "codigonaOperadora" in linha:
+                            bloco_tem_campo = True
+                        if "</ans:contratadoExecutante>" in linha or \
+                                "</contratadoExecutante>" in linha:
+                            if not bloco_tem_campo:
+                                recuo = "            "
+                                for j, bl in enumerate(bloco):
+                                    if "nomeContratado" in bl:
+                                        recuo = bl[:len(bl) - len(bl.lstrip())]
+                                        bloco.insert(
+                                            j, f"{recuo}<ans:{nova_tag}>"
+                                               f"{valor}</ans:{nova_tag}>\n")
+                                        inseridos += 1
+                                        break
+                            saida.extend(bloco)
+                            dentro_executante = False
+                        continue
+                    saida.append(linha)
+                if dentro_executante:
+                    saida.extend(bloco)
+                novo = "".join(saida)
+            if not n and not inseridos:
                 messagebox.showerror("DecValidador",
                                      f"Não achei {campo} no editor.")
                 return
+            n += inseridos
             novo, h = _recalcular_hash_texto(novo)
             definir_texto(novo)
             estado["alterado"] = True
