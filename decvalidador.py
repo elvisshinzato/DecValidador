@@ -33,7 +33,7 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 ANS = "http://www.ans.gov.br/padroes/tiss/schemas"
 ET.register_namespace("ans", ANS)
-VERSAO_PROGRAMA = "1.7.5"
+VERSAO_PROGRAMA = "1.7.6"
 VERSOES = ["4.03.00", "4.02.00", "4.01.00", "4.00.01", "3.05.00", "3.04.01", "3.03.01"]
 
 URL_RELEASES_GITHUB = ("https://api.github.com/repos/elvisshinzato/"
@@ -4986,7 +4986,7 @@ def ler_arquivo(caminho):
 
 
 # ---------------------------------------------------------------- janela ----
-def gerar_pdf_guias(texto, caminho):
+def gerar_pdf_guias(texto, caminho, indice=None):
     """PDF nos modelos oficiais de impressão TISS (ANS): campos
     numerados em caixas, como nos exemplos enviados por Elvis —
     Guia de Consulta, SP/SADT, Anexo de Outras Despesas e Guia de
@@ -5149,6 +5149,8 @@ def gerar_pdf_guias(texto, caminho):
         colunas = [(w, f"{inicio + i} - {r}") for i, (w, r) in enumerate(colunas)]
         return pg.grade(20, y - 21, colunas, linhas or [[""] * 8], 13)
 
+    if indice is not None:
+        guias = guias[indice:indice + 1]
     for guia in guias:
         tipo = local(guia.tag)
         ben = bloco(guia, "dadosBeneficiario")
