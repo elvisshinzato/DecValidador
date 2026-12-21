@@ -33,7 +33,7 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 ANS = "http://www.ans.gov.br/padroes/tiss/schemas"
 ET.register_namespace("ans", ANS)
-VERSAO_PROGRAMA = "1.7.11"
+VERSAO_PROGRAMA = "1.7.12"
 VERSOES = ["4.03.00", "4.02.00", "4.01.00", "4.00.01", "3.05.00", "3.04.01", "3.03.01"]
 
 URL_RELEASES_GITHUB = ("https://api.github.com/repos/elvisshinzato/"
@@ -7017,6 +7017,26 @@ def janela(caminho_inicial=None):
             f"Arquivo {aba['nome']} aberto e analisado "
             f"({len(abas_abertas)} aba(s) aberta(s)).")
 
+    def salvar_mesmo():
+        caminho = estado.get("caminho")
+        if not caminho or not texto_editor().strip():
+            messagebox.showinfo("DecValidador",
+                                "Abra um arquivo primeiro.")
+            return
+        erros = sum(1 for pr in estado["problemas"]
+                    if pr["nivel"] == "erro")
+        if erros and not messagebox.askyesno(
+                "DecValidador",
+                f"Ainda há {erros} erro(s). Salvar mesmo assim em "
+                f"{estado['nome']}?"):
+            return
+        with open(caminho, "wb") as f:
+            f.write(texto_editor().encode("iso-8859-1", "replace"))
+        estado["alterado"] = False
+        guardar_aba_atual()
+        redesenhar_abas()
+        analisar_e_mostrar(f"Salvo em {caminho}")
+
     def salvar():
         if not texto_editor().strip():
             messagebox.showinfo("DecValidador", "Não há arquivo aberto para salvar.")
@@ -7605,7 +7625,8 @@ def janela(caminho_inicial=None):
         ("⇄ Converter para a versão", converter, AZUL, "#ffffff", False),
         ("✔ Corrigir selecionado", corrigir_selecionado, LARANJA, "#ffffff", True),
         ("☰ Lista de guias", abrir_lista_guias, AZUL, "#ffffff", False),
-        ("💾 Salvar como…", salvar, VERDE, "#ffffff", True),
+        ("💾 Salvar", salvar_mesmo, VERDE, "#ffffff", True),
+        ("💾 Salvar como…", salvar, CARTAO, AZUL, False),
     ]:
         botao(botoes, rotulo, comando, cor_fundo, cor_texto, negrito).pack(
             side="left", padx=(0, 8))
