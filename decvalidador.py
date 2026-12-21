@@ -33,7 +33,7 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 ANS = "http://www.ans.gov.br/padroes/tiss/schemas"
 ET.register_namespace("ans", ANS)
-VERSAO_PROGRAMA = "1.7.17"
+VERSAO_PROGRAMA = "1.7.18"
 VERSOES = ["4.03.00", "4.02.00", "4.01.00", "4.00.01", "3.05.00", "3.04.01", "3.03.01"]
 
 URL_RELEASES_GITHUB = ("https://api.github.com/repos/elvisshinzato/"
@@ -7077,6 +7077,17 @@ def janela(caminho_inicial=None):
             f"Arquivo {aba['nome']} aberto e analisado "
             f"({len(abas_abertas)} aba(s) aberta(s)).")
 
+    def preparar_para_salvar():
+        """Antes de gravar (Salvar e Salvar como): implanta o
+        sequencialItem onde falta/repetido/fora de ordem e recalcula
+        o hash por último, igual ao abrir/converter."""
+        texto, descricao = normalizar_sequencial_item(
+            texto_editor(), versao.get())
+        if descricao:
+            texto, _h = _recalcular_hash_texto(texto)
+            definir_texto(texto)
+        return descricao
+
     def salvar_mesmo():
         caminho = estado.get("caminho")
         if not caminho or not texto_editor().strip():
@@ -7090,6 +7101,7 @@ def janela(caminho_inicial=None):
                 f"Ainda há {erros} erro(s). Salvar mesmo assim em "
                 f"{estado['nome']}?"):
             return
+        preparar_para_salvar()
         with open(caminho, "wb") as f:
             f.write(texto_editor().encode("iso-8859-1", "replace"))
         estado["alterado"] = False
@@ -7114,6 +7126,7 @@ def janela(caminho_inicial=None):
                 "DecValidador",
                 f"Ainda há {erros} erro(s) na lista de mensagens. Salvar mesmo assim?"):
             return
+        preparar_para_salvar()
         with open(caminho, "wb") as f:
             f.write(texto_editor().encode("iso-8859-1", "replace"))
         estado["caminho"] = caminho
