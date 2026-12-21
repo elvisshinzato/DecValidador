@@ -33,7 +33,7 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 ANS = "http://www.ans.gov.br/padroes/tiss/schemas"
 ET.register_namespace("ans", ANS)
-VERSAO_PROGRAMA = "1.6.5"
+VERSAO_PROGRAMA = "1.6.6"
 VERSOES = ["4.03.00", "4.02.00", "4.01.00", "4.00.01", "3.05.00", "3.04.01", "3.03.01"]
 
 URL_RELEASES_GITHUB = ("https://api.github.com/repos/elvisshinzato/"
@@ -409,9 +409,9 @@ TIPOS_GUIA = {
     "guiaSP-SADT": "SP/SADT",
     "guiaConsulta": "Consulta",
     "guiaResumoInternacao": "Resumo de Internação",
-    "guiaHonorarioIndividual": "Honorário Individual",
-    "guiaSolicitacaoInternacao": "Solicitação de Internação",
-    "guiaSolicitacaoProrrogacao": "Solicitação de Prorrogação",
+    "guiaHonorarios": "Honorário Individual",
+    "guiaSolicInternacao": "Solicitação de Internação",
+    "guiaSolicProrrogacao": "Solicitação de Prorrogação",
 }
 # Códigos que mudaram de uma versão para outra: {campo: {valor_antigo: valor_novo}}
 # Só entram mapeamentos confirmados (/arquivos reais) — não inventar.
@@ -5209,7 +5209,7 @@ def gerar_pdf_guias(texto, caminho):
             paginas.append(pg)
             continue
 
-        if tipo == "guiaHonorarioIndividual":
+        if tipo == "guiaHonorarios":
             pg = Pagina()
             pg.texto(20, 565, "GUIA DE HONORÁRIOS", 13, True)
             pg.texto(20, 552, "(Somente para pacientes internados)", 8)
