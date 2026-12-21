@@ -33,7 +33,7 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 ANS = "http://www.ans.gov.br/padroes/tiss/schemas"
 ET.register_namespace("ans", ANS)
-VERSAO_PROGRAMA = "1.6.3"
+VERSAO_PROGRAMA = "1.6.4"
 VERSOES = ["4.03.00", "4.02.00", "4.01.00", "4.00.01", "3.05.00", "3.04.01", "3.03.01"]
 
 URL_RELEASES_GITHUB = ("https://api.github.com/repos/elvisshinzato/"
@@ -4986,19 +4986,31 @@ def ler_arquivo(caminho):
 
 
 # ---------------------------------------------------------------- janela ----
-def gerar_pdf_guias(texto, caminho, indice=None):
+def gerar_pdf_guias(texto, caminho):
     """PDF nos modelos oficiais de impressão TISS (ANS): campos
-    numerados em caixas, como nos exemplos — Guia de Consulta,
-    SP/SADT, Anexo de Outras Despesas e Honorário Individual."""
+    numerados em caixas, como nos exemplos enviados por Elvis —
+    Guia de Consulta, SP/SADT, Anexo de Outras Despesas e Guia de
+    Honorários (honorário individual), todos em A4 deitada."""
     root = ET.fromstring(texto.encode("iso-8859-1", "replace"))
     registro_ans = texto_de(root, "registroANS") or ""
     guias = [e for e in root.iter() if local(e.tag) in TIPOS_GUIA]
-    if indice is not None:
-        guias = guias[indice:indice + 1]
 
-    def v(guia, *nomes):
+    def bloco(guia, *nomes):
         for nome in nomes:
-            valor = texto_de(guia, nome)
+            achado = _filho(guia, nome)
+            if achado is not None:
+                return achado
+            achado = next((e for e in guia.iter()
+                           if local(e.tag) == nome), None)
+            if achado is not None:
+                return achado
+        return None
+
+    def v(escopo, *nomes):
+        if escopo is None:
+            return ""
+        for nome in nomes:
+            valor = texto_de(escopo, nome)
             if valor:
                 return valor
         return ""
@@ -5014,271 +5026,449 @@ def gerar_pdf_guias(texto, caminho, indice=None):
         except Exception:
             return valor or ""
 
-    paginas = []  # (largura, altura, [comandos])
+    def numero(valor, casas=2):
+        try:
+            return f"{Decimal(valor):,.{casas}f}".replace(",", "X").replace(
+                ".", ",").replace("X", ".")
+        except Exception:
+            return valor or ""
+
+    def dois(valor):
+        return valor.zfill(2) if (valor or "").isdigit() and len(valor) == 1 else (valor or "")
+
+    paginas = []
 
     class Pagina:
-        def __init__(self, largura, altura):
+        def __init__(self, largura=842, altura=595):
             self.largura, self.altura = largura, altura
-            self.cmds = []
+            self.cmds = ["0.6 w"]
         def texto(self, x, y, s, tamanho=8, negrito=False):
             esc = (s or "").replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
             fonte = "F2" if negrito else "F1"
             self.cmds.append(
                 f"BT /{fonte} {tamanho} Tf {x} {y} Td ({esc}) Tj ET")
-        def caixa(self, x, y, w, h, rotulo, valor=""):
+        def caixa(self, x, y, w, h, rotulo, valor="", rotulo_tam=6.5):
             self.cmds.append(f"{x} {y} {w} {h} re S")
-            self.texto(x + 3, y + h - 9, rotulo, 6.5)
+            self.texto(x + 3, y + h - 9, rotulo, rotulo_tam)
             if valor:
-                self.texto(x + 3, y + 4, str(valor)[:int(w / 4.6)], 8.5)
+                self.texto(x + 3, y + 4, str(valor)[:max(1, int(w / 4.6))], 8.5)
         def secao(self, x, y, w, rotulo):
             self.cmds.append(f"0.9 g {x} {y} {w} 13 re f 0 g {x} {y} {w} 13 re S")
             self.texto(x + 3, y + 4, rotulo, 8, True)
+        def grade(self, x, y, colunas, linhas, altura_linha=16):
+            """colunas: [(largura, rótulo)]; linhas: listas de valores."""
+            cx = x
+            for w, rotulo in colunas:
+                self.caixa(cx, y, w, 18, rotulo, rotulo_tam=5.8)
+                cx += w
+            ly = y
+            for linha in linhas:
+                ly -= altura_linha
+                cx = x
+                for (w, _), valor in zip(colunas, linha):
+                    self.cmds.append(f"{cx} {ly} {w} {altura_linha} re S")
+                    if valor:
+                        self.texto(cx + 3, ly + 5,
+                                   str(valor)[:max(1, int(w / 4.4))], 7.5)
+                    cx += w
+            return ly
+
+    def cabecalho(pg, titulo, guia, campo3=None):
+        pg.texto(20, 565, titulo, 13, True)
+        pg.caixa(682, 548, 140, 28, "2 - Nº Guia no Prestador",
+                 v(guia, "numeroGuiaPrestador"))
+        pg.caixa(20, 518, 160, 28, "1 - Registro ANS", registro_ans)
+        if campo3:
+            rotulo, valor, x, w = campo3
+            pg.caixa(x, 518, w, 28, rotulo, valor)
+
+    def beneficiario(pg, guia, y, campos):
+        pg.secao(20, y, 802, "Dados do Beneficiário")
+        ben = bloco(guia, "dadosBeneficiario")
+        x = 20
+        for w, rotulo, valor in campos(ben):
+            pg.caixa(x, y - 30, w, 27, rotulo, valor)
+            x += w
+
+    def totais_de(guia):
+        vt = _filho(guia, "valorTotal")
+        return {local(f.tag): (f.text or "").strip()
+                for f in vt} if vt is not None else {}
+
+    def linha_procedimento(pr, com_seq=None):
+        proc = bloco(pr, "procedimento") or pr
+        valores = [
+            data_br(v(pr, "dataExecucao")),
+            v(pr, "horaInicial"), v(pr, "horaFinal"),
+            dois(v(proc, "codigoTabela")),
+            v(proc, "codigoProcedimento"),
+            v(proc, "descricaoProcedimento"),
+            numero(v(pr, "quantidadeExecutada")),
+            v(pr, "viaAcesso"),
+            v(pr, "tecnicaUtilizada"),
+            numero(v(pr, "reducaoAcrescimo")),
+            moeda(v(pr, "valorUnitario")),
+            moeda(v(pr, "valorTotal")),
+        ]
+        if com_seq is not None:
+            valores[0] = f"{com_seq:02d} - {valores[0]}"
+        return valores
+
+    COLS_PROC = [(82, "Data"), (52, "Hora Inicial"), (52, "Hora Final"),
+                 (42, "Tabela"), (82, "Código"), (200, "Descrição"),
+                 (42, "Qtde."), (32, "Via"), (32, "Téc."),
+                 (62, "Fator Red./Acresc."), (62, "Valor Unitário (R$)"),
+                 (62, "Valor Total (R$)")]
+    assert sum(w for w, _ in COLS_PROC) == 802
+
+    def cols_proc(inicio):
+        return [(w, f"{inicio + i} - {r}") for i, (w, r) in enumerate(COLS_PROC)]
+
+    def equipe(pg, guia, y, inicio):
+        pg.secao(20, y, 802, "Identificação do(s) Profissional(is) Executante(s)")
+        membros = [e for e in guia.iter()
+                   if local(e.tag) in ("identificacaoEquipe", "profissionalExecutante",
+                                       "membroEquipe")]
+        # profissionalExecutante da consulta não é equipe de SP/SADT/honorário
+        linhas = []
+        for i, m in enumerate(membros[:3], 1):
+            linhas.append([
+                v(m, "sequencialItem") or f"{i:02d}",
+                dois(v(m, "grauPart")),
+                v(m, "codigoPrestadorNaOperadora", "cpfContratado"),
+                v(m, "nomeProfissional"),
+                dois(v(m, "conselhoProfissional")),
+                v(m, "numeroConselhoProfissional"),
+                v(m, "UF"),
+                v(m, "CBOS", "codigoCBOS"),
+            ])
+        colunas = [(62, "Seq. Ref"), (62, "Grau Part."),
+                   (140, "Código na Operadora/CPF"), (232, "Nome do Profissional"),
+                   (92, "Conselho Profissional"), (102, "Número no Conselho"),
+                   (42, "UF"), (60, "Código CBO")]
+        colunas = [(w, f"{inicio + i} - {r}") for i, (w, r) in enumerate(colunas)]
+        return pg.grade(20, y - 21, colunas, linhas or [[""] * 8], 13)
 
     for guia in guias:
         tipo = local(guia.tag)
+        ben = bloco(guia, "dadosBeneficiario")
+        contratado_exec = bloco(guia, "contratadoExecutante")
+        totais = totais_de(guia)
+
         if tipo == "guiaConsulta":
-            pg = Pagina(595, 842)
-            pg.texto(210, 812, "GUIA DE CONSULTA", 14, True)
-            pg.caixa(430, 800, 140, 28, "2 - No Guia no Prestador",
-                     v(guia, "numeroGuiaPrestador"))
-            pg.caixa(25, 765, 180, 28, "1 - Registro ANS", registro_ans)
-            pg.caixa(205, 765, 365, 28,
-                     "3 - Numero da Guia Atribuido pela Operadora",
-                     v(guia, "numeroGuiaOperadora"))
-            pg.secao(25, 745, 545, "Dados do Beneficiario")
-            pg.caixa(25, 712, 250, 30, "4 - Numero da Carteira",
-                     v(guia, "numeroCarteira"))
-            pg.caixa(275, 712, 150, 30, "5 - Validade da Carteira",
-                     data_br(v(guia, "validadeCarteira")))
-            pg.caixa(425, 712, 145, 30, "6 - Atendimento a RN (Sim ou Nao)",
-                     v(guia, "atendimentoRN"))
-            pg.caixa(25, 679, 370, 30, "7 - Nome",
-                     v(guia, "nomeBeneficiario"))
-            pg.caixa(395, 679, 175, 30, "8 - Cartao Nacional de Saude",
-                     v(guia, "numeroCNS"))
-            pg.secao(25, 659, 545, "Dados do Contratado")
-            pg.caixa(25, 626, 180, 30, "9 - Codigo na Operadora",
-                     v(guia, "codigoPrestadorNaOperadora"))
-            pg.caixa(205, 626, 250, 30, "10 - Nome do Contratado",
-                     v(guia, "nomeContratado", "nomeContratadoSolicitante"))
-            pg.caixa(455, 626, 115, 30, "11 - Codigo CNES",
-                     v(guia, "codigoCNES"))
-            pg.caixa(25, 593, 240, 30, "12 - Nome do Profissional Executante",
-                     v(guia, "nomeProfissional"))
-            pg.caixa(265, 593, 80, 30, "13 - Conselho Profissional",
-                     v(guia, "conselhoProfissional"))
-            pg.caixa(345, 593, 110, 30, "14 - Numero no Conselho",
-                     v(guia, "numeroConselhoProfissional"))
-            pg.caixa(455, 593, 50, 30, "15 - UF", v(guia, "UF"))
-            pg.caixa(505, 593, 65, 30, "16 - Codigo CBO",
-                     v(guia, "codigoCBOS"))
-            pg.secao(25, 573, 545,
-                     "Dados do Atendimento / Procedimento Realizado")
-            pg.caixa(25, 540, 545, 30,
-                     "17 - Indicacao de Acidente (acidente ou doenca relacionada)",
+            pg = Pagina()
+            cabecalho(pg, "GUIA DE CONSULTA", guia,
+                      ("3 - Número da Guia Atribuído pela Operadora",
+                       v(guia, "numeroGuiaOperadora"), 180, 502))
+            beneficiario(pg, guia, 502, lambda b: [
+                (260, "4 - Número da Carteira", v(b, "numeroCarteira")),
+                (170, "5 - Validade da Carteira", data_br(v(b, "validadeCarteira"))),
+                (372, "6 - Atendimento a RN (Sim ou Não)", v(b, "atendimentoRN")),
+            ])
+            pg.caixa(20, 442, 532, 27, "7 - Nome", v(ben, "nomeBeneficiario"))
+            pg.caixa(552, 442, 270, 27, "8 - Cartão Nacional de Saúde",
+                     v(ben, "numeroCNS"))
+            pg.secao(20, 426, 802, "Dados do Contratado")
+            pg.caixa(20, 396, 220, 27, "9 - Código na Operadora",
+                     v(contratado_exec, "codigoPrestadorNaOperadora"))
+            pg.caixa(240, 396, 402, 27, "10 - Nome do Contratado",
+                     v(contratado_exec, "nomeContratado"))
+            pg.caixa(642, 396, 180, 27, "11 - Código CNES",
+                     v(contratado_exec, "CNES", "codigoCNES"))
+            prof = bloco(guia, "profissionalExecutante")
+            pg.caixa(20, 366, 322, 27, "12 - Nome do Profissional Executante",
+                     v(prof, "nomeProfissional"))
+            pg.caixa(342, 366, 110, 27, "13 - Conselho Profissional",
+                     dois(v(prof, "conselhoProfissional")))
+            pg.caixa(452, 366, 150, 27, "14 - Número no Conselho",
+                     v(prof, "numeroConselhoProfissional"))
+            pg.caixa(602, 366, 70, 27, "15 - UF", v(prof, "UF"))
+            pg.caixa(672, 366, 150, 27, "16 - Código CBO",
+                     v(prof, "CBOS", "codigoCBOS"))
+            pg.secao(20, 350, 802, "Dados do Atendimento / Procedimento Realizado")
+            pg.caixa(20, 320, 802, 27,
+                     "17 - Indicação de Acidente (acidente ou doença relacionada)",
                      v(guia, "indicacaoAcidente"))
-            proc = next((e for e in guia.iter()
-                         if local(e.tag) in ("procedimento", "procedimentoExecutado")), None)
-            pg.caixa(25, 507, 140, 30, "18 - Data do Atendimento",
-                     data_br(v(guia, "dataAtendimento", "dataExecucao")))
-            pg.caixa(165, 507, 110, 30, "19 - Tipo de Consulta",
-                     v(guia, "tipoConsulta"))
-            pg.caixa(275, 507, 80, 30, "20 - Tabela",
-                     texto_de(proc, "codigoTabela") if proc is not None else "")
-            pg.caixa(355, 507, 120, 30, "21 - Codigo do Procedimento",
-                     texto_de(proc, "codigoProcedimento") if proc is not None else "")
-            pg.caixa(475, 507, 95, 30, "22 - Valor do Procedimento",
-                     moeda(texto_de(proc, "valorProcedimento", "valorTotal")
-                           if proc is not None else ""))
-            pg.caixa(25, 457, 545, 47, "23 - Observacao / Justificativa",
+            proc = bloco(guia, "procedimento")
+            atend = bloco(guia, "dadosAtendimento")
+            pg.caixa(20, 290, 180, 27, "18 - Data do Atendimento",
+                     data_br(v(atend, "dataAtendimento") or v(guia, "dataAtendimento")))
+            pg.caixa(200, 290, 150, 27, "19 - Tipo de Consulta",
+                     v(atend, "tipoConsulta") or v(guia, "tipoConsulta"))
+            pg.caixa(350, 290, 110, 27, "20 - Tabela",
+                     dois(v(proc, "codigoTabela")))
+            pg.caixa(460, 290, 182, 27, "21 - Código do Procedimento",
+                     v(proc, "codigoProcedimento"))
+            pg.caixa(642, 290, 180, 27, "22 - Valor do Procedimento",
+                     moeda(v(proc, "valorProcedimento", "valorTotal")))
+            pg.caixa(20, 232, 802, 55, "23 - Observação / Justificativa",
                      v(guia, "observacao"))
-            pg.caixa(25, 412, 270, 42,
-                     "24 - Assinatura do Profissional Executante")
-            pg.caixa(300, 412, 270, 42,
-                     "25 - Assinatura do Beneficiario ou Responsavel")
+            pg.caixa(20, 180, 398, 48, "24 - Assinatura do Profissional Executante")
+            pg.caixa(424, 180, 398, 48,
+                     "25 - Assinatura do Beneficiário ou Responsável")
             paginas.append(pg)
             continue
 
-        # SP/SADT, honorário e demais: paisagem
-        pg = Pagina(842, 595)
-        titulo = ("GUIA DE SERVICO PROFISSIONAL / SERVICO AUXILIAR DE "
-                  "DIAGNOSTICO E TERAPIA - SP/SADT"
-                  if tipo == "guiaSP-SADT" else
-                  "GUIA DE HONORARIO INDIVIDUAL"
-                  if tipo == "guiaHonorarioIndividual" else
-                  TIPOS_GUIA[tipo].upper())
-        pg.texto(180, 562, titulo, 12, True)
-        pg.caixa(680, 548, 140, 26, "2 - No Guia no Prestador",
+        if tipo == "guiaHonorarioIndividual":
+            pg = Pagina()
+            pg.texto(20, 565, "GUIA DE HONORÁRIOS", 13, True)
+            pg.texto(20, 552, "(Somente para pacientes internados)", 8)
+            pg.caixa(682, 548, 140, 28, "2 - Nº Guia no Prestador",
+                     v(guia, "numeroGuiaPrestador"))
+            pg.caixa(20, 518, 140, 28, "1 - Registro ANS", registro_ans)
+            pg.caixa(160, 518, 240, 28, "3 - Nº Guia de Solicitação de Internação",
+                     v(guia, "numeroGuiaSolicitacaoInternacao", "guiaPrincipal",
+                       "numeroGuiaPrincipal"))
+            pg.caixa(400, 518, 140, 28, "4 - Senha", v(guia, "senha"))
+            pg.caixa(540, 518, 142, 28,
+                     "5 - Número da Guia Atribuído pela Operadora",
+                     v(guia, "numeroGuiaOperadora"))
+            beneficiario(pg, guia, 502, lambda b: [
+                (280, "6 - Número da Carteira", v(b, "numeroCarteira")),
+                (372, "7 - Nome", v(b, "nomeBeneficiario")),
+                (150, "8 - Atendimento a RN", v(b, "atendimentoRN")),
+            ])
+            local_at = bloco(guia, "localAtendimento", "contratadoLocal")
+            pg.secao(20, 456, 802, "Dados do Contratado (onde foi executado o procedimento)")
+            pg.caixa(20, 426, 220, 27, "9 - Código na Operadora",
+                     v(local_at, "codigoPrestadorNaOperadora"))
+            pg.caixa(240, 426, 402, 27, "10 - Nome do Hospital/Local",
+                     v(local_at, "nomeContratado"))
+            pg.caixa(642, 426, 180, 27, "11 - Código CNES",
+                     v(local_at, "CNES", "codigoCNES"))
+            pg.secao(20, 410, 802, "Dados do Contratado Executante")
+            pg.caixa(20, 380, 220, 27, "12 - Código na Operadora",
+                     v(contratado_exec, "codigoPrestadorNaOperadora"))
+            pg.caixa(240, 380, 402, 27, "13 - Nome do Contratado",
+                     v(contratado_exec, "nomeContratado"))
+            pg.caixa(642, 380, 180, 27, "14 - Código CNES",
+                     v(contratado_exec, "CNES", "codigoCNES"))
+            intern = bloco(guia, "dadosInternacao")
+            pg.secao(20, 364, 802, "Dados da Internação")
+            pg.caixa(20, 334, 401, 27, "15 - Data do Início do Faturamento",
+                     data_br(v(intern, "dataInicioFaturamento")))
+            pg.caixa(421, 334, 401, 27, "16 - Data do Fim do Faturamento",
+                     data_br(v(intern, "dataFimFaturamento")))
+            pg.secao(20, 318, 802, "Procedimentos Realizados")
+            procs = [e for e in guia.iter()
+                     if local(e.tag) == "procedimentoExecutado"]
+            linhas = [linha_procedimento(pr, i)
+                      for i, pr in enumerate(procs[:4], 1)]
+            y = pg.grade(20, 293, cols_proc(17), linhas or [[""] * 12], 15)
+            y = equipe(pg, guia, y - 16, 29)
+            pg.caixa(20, y - 58, 562, 55, "37 - Observação / Justificativa",
+                     v(guia, "observacao"))
+            pg.caixa(582, y - 58, 240, 55, "38 - Valor Total dos Honorários (R$)",
+                     moeda(v(guia, "valorTotalHonorario", "valorTotalGeral") or
+                           totais.get("valorTotalGeral", "")))
+            pg.caixa(20, y - 110, 260, 48, "39 - Data de Emissão",
+                     data_br(v(guia, "dataEmissaoGuia")))
+            pg.caixa(280, y - 110, 542, 48,
+                     "40 - Assinatura do Profissional Executante")
+            paginas.append(pg)
+            continue
+
+        # SP/SADT (e, provisoriamente, internação/prorrogação no mesmo desenho)
+        pg = Pagina()
+        titulo = ("GUIA DE SERVIÇO PROFISSIONAL / SERVIÇO AUXILIAR DE "
+                  "DIAGNÓSTICO E TERAPIA - SP/SADT"
+                  if tipo == "guiaSP-SADT" else TIPOS_GUIA[tipo].upper())
+        pg.texto(20, 565, titulo, 12, True)
+        pg.caixa(682, 548, 140, 28, "2 - Nº Guia no Prestador",
                  v(guia, "numeroGuiaPrestador"))
-        pg.caixa(20, 518, 160, 26, "1 - Registro ANS", registro_ans)
-        pg.caixa(180, 518, 200, 26, "3 - Numero da Guia Principal",
-                 v(guia, "numeroGuiaPrincipal"))
-        pg.caixa(20, 489, 150, 26, "4 - Data da Autorizacao",
-                 data_br(v(guia, "dataAutorizacao")))
-        pg.caixa(170, 489, 170, 26, "5 - Senha", v(guia, "senha"))
-        pg.caixa(340, 489, 170, 26, "6 - Data de Validade da Senha",
-                 data_br(v(guia, "validadeSenha")))
-        pg.caixa(510, 489, 310, 26,
-                 "7 - Numero da Guia Atribuido pela Operadora",
+        pg.caixa(20, 518, 140, 28, "1 - Registro ANS", registro_ans)
+        pg.caixa(160, 518, 240, 28, "3 - Número da Guia Principal",
+                 v(guia, "guiaPrincipal", "numeroGuiaPrincipal"))
+        autoriz = bloco(guia, "dadosAutorizacao")
+        pg.caixa(20, 490, 140, 25, "4 - Data da Autorização",
+                 data_br(v(autoriz, "dataAutorizacao")))
+        pg.caixa(160, 490, 180, 25, "5 - Senha", v(autoriz, "senha"))
+        pg.caixa(340, 490, 180, 25, "6 - Data de Validade da Senha",
+                 data_br(v(autoriz, "dataValidadeSenha", "validadeSenha")))
+        pg.caixa(520, 490, 302, 25,
+                 "7 - Número da Guia Atribuído pela Operadora",
                  v(guia, "numeroGuiaOperadora"))
-        pg.secao(20, 473, 802, "Dados do Beneficiario")
-        pg.caixa(20, 443, 200, 27, "8 - Numero da Carteira",
-                 v(guia, "numeroCarteira"))
-        pg.caixa(220, 443, 130, 27, "9 - Validade da Carteira",
-                 data_br(v(guia, "validadeCarteira")))
-        pg.caixa(350, 443, 220, 27, "10 - Nome",
-                 v(guia, "nomeBeneficiario"))
-        pg.caixa(570, 443, 160, 27, "11 - Cartao Nacional de Saude",
-                 v(guia, "numeroCNS"))
-        pg.caixa(730, 443, 92, 27, "12 - Atendimento a RN",
-                 v(guia, "atendimentoRN"))
-        pg.secao(20, 427, 802, "Dados do Solicitante")
-        pg.caixa(20, 397, 200, 27, "13 - Codigo na Operadora",
-                 v(guia, "codigoPrestadorNaOperadora"))
-        pg.caixa(220, 397, 602, 27, "14 - Nome do Contratado",
-                 v(guia, "nomeContratadoSolicitante", "nomeContratado"))
-        pg.caixa(20, 367, 250, 27, "15 - Nome do Profissional Solicitante",
-                 v(guia, "nomeProfissional"))
-        pg.caixa(270, 367, 110, 27, "16 - Conselho Profissional",
-                 v(guia, "conselhoProfissional"))
-        pg.caixa(380, 367, 130, 27, "17 - Numero no Conselho",
-                 v(guia, "numeroConselhoProfissional"))
-        pg.caixa(510, 367, 60, 27, "18 - UF", v(guia, "UF"))
-        pg.caixa(570, 367, 100, 27, "19 - Codigo CBO",
-                 v(guia, "codigoCBOS"))
-        pg.caixa(670, 367, 152, 27, "20 - Assinatura do Profissional Solicitante")
-        pg.secao(20, 351, 802,
-                 "Dados da Solicitacao / Procedimentos Solicitados")
-        pg.caixa(20, 321, 130, 27, "21 - Carater do Atendimento",
-                 v(guia, "caraterAtendimento"))
-        pg.caixa(150, 321, 150, 27, "22 - Data da Solicitacao",
-                 data_br(v(guia, "dataSolicitacao")))
-        pg.caixa(300, 321, 522, 27, "23 - Indicacao Clinica",
-                 v(guia, "indicacaoClinica"))
-        y = 291
-        pg.caixa(20, y, 70, 24, "24 - Tabela")
-        pg.caixa(90, y, 130, 24, "25 - Codigo do Procedimento")
-        pg.caixa(220, y, 330, 24, "26 - Descricao")
-        pg.caixa(550, y, 90, 24, "27 - Qtde. Solic.")
-        pg.caixa(640, y, 90, 24, "28 - Qtde. Aut.")
-        pg.caixa(730, y, 92, 24, "")
-        for pr in [e for e in guia.iter()
-                   if local(e.tag) == "procedimentoExecutado"][:3]:
-            y -= 20
-            pg.texto(23, y + 6, texto_de(pr, "codigoTabela") or "", 8)
-            pg.texto(93, y + 6, texto_de(pr, "codigoProcedimento") or "", 8)
-            pg.texto(223, y + 6,
-                     (texto_de(pr, "descricaoProcedimento") or "")[:60], 8)
-            pg.texto(553, y + 6,
-                     texto_de(pr, "quantidadeExecutada") or "", 8)
-        y -= 34
-        pg.secao(20, y, 802, "Dados do Contratado Executante")
-        pg.caixa(20, y - 30, 200, 27, "29 - Codigo na Operadora",
-                 v(guia, "codigoPrestadorNaOperadora"))
-        pg.caixa(220, y - 30, 450, 27, "30 - Nome do Contratado",
-                 v(guia, "nomeContratado", "nomeContratadoSolicitante"))
-        pg.caixa(670, y - 30, 152, 27, "31 - Codigo CNES",
-                 v(guia, "codigoCNES"))
-        y -= 46
-        pg.secao(20, y, 802, "Dados do Atendimento")
-        pg.caixa(20, y - 30, 180, 27, "32 - Tipo de Atendimento",
-                 v(guia, "tipoAtendimento"))
-        pg.caixa(200, y - 30, 260, 27, "33 - Indicacao de Acidente",
-                 v(guia, "indicacaoAcidente"))
-        pg.caixa(460, y - 30, 150, 27, "34 - Tipo de Consulta",
-                 v(guia, "tipoConsulta"))
-        pg.caixa(610, y - 30, 212, 27,
+        beneficiario(pg, guia, 474, lambda b: [
+            (220, "8 - Número da Carteira", v(b, "numeroCarteira")),
+            (140, "9 - Validade da Carteira", data_br(v(b, "validadeCarteira"))),
+            (202, "10 - Nome", v(b, "nomeBeneficiario")),
+            (150, "11 - Cartão Nacional de Saúde", v(b, "numeroCNS")),
+            (90, "12 - Atendimento a RN", v(b, "atendimentoRN")),
+        ])
+        solicitante = bloco(guia, "contratadoSolicitante")
+        prof_sol = bloco(guia, "profissionalSolicitante")
+        pg.secao(20, 428, 802, "Dados do Solicitante")
+        pg.caixa(20, 401, 220, 24, "13 - Código na Operadora",
+                 v(solicitante, "codigoPrestadorNaOperadora"))
+        pg.caixa(240, 401, 582, 24, "14 - Nome do Contratado",
+                 v(solicitante, "nomeContratadoSolicitante", "nomeContratado"))
+        pg.caixa(20, 374, 262, 24, "15 - Nome do Profissional Solicitante",
+                 v(prof_sol, "nomeProfissional"))
+        pg.caixa(282, 374, 110, 24, "16 - Conselho Profissional",
+                 dois(v(prof_sol, "conselhoProfissional")))
+        pg.caixa(392, 374, 140, 24, "17 - Número no Conselho",
+                 v(prof_sol, "numeroConselhoProfissional"))
+        pg.caixa(532, 374, 60, 24, "18 - UF", v(prof_sol, "UF"))
+        pg.caixa(592, 374, 100, 24, "19 - Código CBO",
+                 v(prof_sol, "CBOS", "codigoCBOS"))
+        pg.caixa(692, 374, 130, 24, "20 - Assinatura do Profissional Solicitante")
+        solicitacao = bloco(guia, "dadosSolicitacao")
+        pg.secao(20, 358, 802,
+                 "Dados da Solicitação / Procedimentos ou Itens Assistenciais Solicitados")
+        pg.caixa(20, 331, 150, 24, "21 - Caráter do Atendimento",
+                 v(solicitacao, "caraterAtendimento"))
+        pg.caixa(170, 331, 150, 24, "22 - Data da Solicitação",
+                 data_br(v(solicitacao, "dataSolicitacao")))
+        pg.caixa(320, 331, 502, 24, "23 - Indicação Clínica",
+                 v(solicitacao, "indicacaoClinica"))
+        solicitados = [e for e in guia.iter()
+                       if local(e.tag) == "procedimentoSolicitado"]
+        executados = [e for e in guia.iter()
+                      if local(e.tag) == "procedimentoExecutado"]
+        linhas_sol = []
+        for pr in (solicitados or executados)[:2]:
+            proc = bloco(pr, "procedimento") or pr
+            linhas_sol.append([
+                dois(v(proc, "codigoTabela")), v(proc, "codigoProcedimento"),
+                v(proc, "descricaoProcedimento"),
+                numero(v(pr, "quantidadeSolicitada", "quantidadeExecutada")),
+                numero(v(pr, "quantidadeAutorizada")),
+            ])
+        y = pg.grade(20, 306, [(90, "24 - Tabela"),
+                               (150, "25 - Código do Procedimento"),
+                               (342, "26 - Descrição"),
+                               (110, "27 - Qtde. Solic."),
+                               (110, "28 - Qtde. Aut.")],
+                     linhas_sol or [[""] * 5], 13)
+        pg.secao(20, y - 16, 802, "Dados do Contratado Executante")
+        pg.caixa(20, y - 43, 220, 24, "29 - Código na Operadora",
+                 v(contratado_exec, "codigoPrestadorNaOperadora"))
+        pg.caixa(240, y - 43, 402, 24, "30 - Nome do Contratado",
+                 v(contratado_exec, "nomeContratado"))
+        pg.caixa(642, y - 43, 180, 24, "31 - Código CNES",
+                 v(contratado_exec, "CNES", "codigoCNES"))
+        atend = bloco(guia, "dadosAtendimento")
+        pg.secao(20, y - 59, 802, "Dados do Atendimento")
+        pg.caixa(20, y - 86, 180, 24, "32 - Tipo de Atendimento",
+                 dois(v(atend, "tipoAtendimento")))
+        pg.caixa(200, y - 86, 262, 24,
+                 "33 - Indicação de Acidente (acidente ou doença relacionada)",
+                 v(atend, "indicacaoAcidente"))
+        pg.caixa(462, y - 86, 150, 24, "34 - Tipo de Consulta",
+                 v(atend, "tipoConsulta"))
+        pg.caixa(612, y - 86, 210, 24,
                  "35 - Motivo de Encerramento do Atendimento",
-                 v(guia, "motivoEncerramento"))
-        y -= 62
-        pg.secao(20, y, 802,
-                 "Dados da Execucao / Procedimentos e Exames Realizados")
-        y -= 24
-        for x, w, rotulo in [(20, 80, "36 - Data"), (100, 110, "37/38 - Hora Ini./Final"),
-                             (210, 60, "39 - Tabela"), (270, 110, "40 - Codigo"),
-                             (380, 200, "41 - Descricao"), (580, 55, "42 - Qtde."),
-                             (635, 45, "43 - Via"), (680, 50, "44 - Tec."),
-                             (730, 92, "46/47 - Valor Unit./Total")]:
-            pg.caixa(x, y, w, 21, rotulo)
-        for pr in [e for e in guia.iter()
-                   if local(e.tag) == "procedimentoExecutado"][:4]:
-            y -= 17
-            pg.texto(23, y + 5, data_br(texto_de(pr, "dataExecucao") or ""), 7.5)
-            pg.texto(213, y + 5, texto_de(pr, "codigoTabela") or "", 7.5)
-            pg.texto(273, y + 5, texto_de(pr, "codigoProcedimento") or "", 7.5)
-            pg.texto(383, y + 5,
-                     (texto_de(pr, "descricaoProcedimento") or "")[:38], 7.5)
-            pg.texto(583, y + 5, texto_de(pr, "quantidadeExecutada") or "", 7.5)
-            pg.texto(733, y + 5,
-                     moeda(texto_de(pr, "valorUnitario") or "") + " / " +
-                     moeda(texto_de(pr, "valorTotal") or ""), 7.5)
-        vt = _filho(guia, "valorTotal")
-        totais = {local(f.tag): (f.text or "").strip()
-                  for f in vt} if vt is not None else {}
-        y = 58
+                 v(atend, "motivoEncerramento"))
+        pg.secao(20, y - 102, 802,
+                 "Dados da Execução / Procedimentos e Exames Realizados")
+        linhas_exec = [linha_procedimento(pr, i)
+                       for i, pr in enumerate(executados[:3], 1)]
+        y2 = pg.grade(20, y - 127, cols_proc(36),
+                      linhas_exec or [[""] * 12], 13)
+        y3 = equipe(pg, guia, y2 - 16, 48)
+        pg.caixa(20, y3 - 29, 398, 26,
+                 "56 - Data de Realização de Procedimentos em Série")
+        pg.caixa(418, y3 - 29, 404, 26,
+                 "57 - Assinatura do Beneficiário ou Responsável")
+        pg.caixa(20, y3 - 52, 802, 20, "58 - Observação / Justificativa",
+                 v(guia, "observacao"))
+        y4 = y3 - 82
         for i, (rotulo, campo) in enumerate([
                 ("59 - Total de Procedimentos (R$)", "valorProcedimentos"),
-                ("60 - Total de Taxas e Alugueis (R$)", "valorTaxasAlugueis"),
+                ("60 - Total de Taxas e Aluguéis (R$)", "valorTaxasAlugueis"),
                 ("61 - Total de Materiais (R$)", "valorMateriais"),
                 ("62 - Total de OPME (R$)", "valorOPME"),
                 ("63 - Total de Medicamentos (R$)", "valorMedicamentos"),
                 ("64 - Total de Gases Medicinais (R$)", "valorGasesMedicinais"),
                 ("65 - Total Geral (R$)", "valorTotalGeral")]):
-            pg.caixa(20 + i * 115, y, 112, 30, rotulo,
+            pg.caixa(20 + i * 115, y4, 112, 26, rotulo,
                      moeda(totais.get(campo, "")))
-        pg.caixa(20, 18, 265, 34, "66 - Assinatura do Responsavel pela Autorizacao")
-        pg.caixa(288, 18, 265, 34, "67 - Assinatura do Beneficiario ou Responsavel")
-        pg.caixa(557, 18, 265, 34, "68 - Assinatura do Contratado")
+        pg.caixa(20, y4 - 32, 265, 28,
+                 "66 - Assinatura do Responsável pela Autorização")
+        pg.caixa(288, y4 - 32, 265, 28,
+                 "67 - Assinatura do Beneficiário ou Responsável")
+        pg.caixa(557, y4 - 32, 265, 28, "68 - Assinatura do Contratado")
         paginas.append(pg)
 
         despesas = [e for e in guia.iter() if local(e.tag) == "despesa"]
         if despesas:
-            pg = Pagina(842, 595)
-            pg.texto(330, 562, "ANEXO DE OUTRAS DESPESAS", 14, True)
-            pg.texto(300, 546,
-                     "(para Guia de SP/SADT e Resumo de Internacao)", 9)
-            pg.caixa(20, 510, 200, 28, "1 - Registro ANS", registro_ans)
-            pg.caixa(220, 510, 602, 28, "2 - Numero da Guia Referenciada",
+            pg = Pagina()
+            pg.texto(330, 565, "ANEXO DE OUTRAS DESPESAS", 14, True)
+            pg.texto(300, 550, "(para Guia de SP/SADT e Resumo de Internação)", 9)
+            pg.caixa(20, 514, 200, 28, "1 - Registro ANS", registro_ans)
+            pg.caixa(220, 514, 602, 28, "2 - Número da Guia Referenciada",
                      v(guia, "numeroGuiaPrestador"))
-            pg.secao(20, 492, 802, "Dados do Contratado Executante")
-            pg.caixa(20, 462, 200, 27, "3 - Codigo na Operadora",
-                     v(guia, "codigoPrestadorNaOperadora"))
-            pg.caixa(220, 462, 450, 27, "4 - Nome do Contratado",
-                     v(guia, "nomeContratado", "nomeContratadoSolicitante"))
-            pg.caixa(670, 462, 152, 27, "5 - Codigo CNES",
-                     v(guia, "codigoCNES"))
-            pg.secao(20, 446, 802, "Despesas Realizadas")
-            y = 420
-            for x, w, rotulo in [(20, 45, "6 - CD"), (65, 80, "7 - Data"),
-                                 (145, 120, "8/9 - Hora Inicial/Final"),
-                                 (265, 60, "10 - Tabela"),
-                                 (325, 110, "11 - Codigo do Item"),
-                                 (435, 55, "12 - Qtde."),
-                                 (490, 80, "13 - Unidade de Medida"),
-                                 (570, 80, "14 - Fator Red./Acresc."),
-                                 (650, 85, "15 - Valor Unitario (R$)"),
-                                 (735, 87, "16 - Valor Total (R$)")]:
-                pg.caixa(x, y, w, 23, rotulo)
-            for i, d in enumerate(despesas[:10], 1):
-                y -= 30
-                pg.texto(23, y + 18, f"{i:02d} - {texto_de(d,'codigoDespesa') or ''}", 8)
-                pg.texto(68, y + 18, data_br(texto_de(d, "dataExecucao") or ""), 8)
-                pg.texto(268, y + 18, texto_de(d, "codigoTabela") or "", 8)
-                pg.texto(328, y + 18, texto_de(d, "codigoProcedimento") or "", 8)
-                pg.texto(438, y + 18, texto_de(d, "quantidadeExecutada") or "", 8)
-                pg.texto(653, y + 18, moeda(texto_de(d, "valorUnitario") or ""), 8)
-                pg.texto(738, y + 18, moeda(texto_de(d, "valorTotal") or ""), 8)
-                desc = texto_de(d, "descricaoProcedimento")
-                if desc:
-                    pg.texto(65, y + 5, f"20 - Descricao: {desc}"[:90], 8)
-            y = 58
+            pg.secao(20, 498, 802, "Dados do Contratado Executante")
+            pg.caixa(20, 468, 220, 27, "3 - Código na Operadora",
+                     v(contratado_exec, "codigoPrestadorNaOperadora"))
+            pg.caixa(240, 468, 402, 27, "4 - Nome do Contratado",
+                     v(contratado_exec, "nomeContratado"))
+            pg.caixa(642, 468, 180, 27, "5 - Código CNES",
+                     v(contratado_exec, "CNES", "codigoCNES"))
+            pg.secao(20, 452, 802, "Despesas Realizadas")
+            colunas = [(52, "6 - CD"), (82, "7 - Data"),
+                       (102, "8 - Hora Inicial / 9 - Hora Final"),
+                       (52, "10 - Tabela"), (92, "11 - Código do Item"),
+                       (52, "12 - Qtde."), (72, "13 - Unidade de Medida"),
+                       (72, "14 - Fator Red./Acresc."),
+                       (72, "15 - Valor Unitário (R$)"),
+                       (72, "16 - Valor Total (R$)"),
+                       (82, "19 - Nº Aut. Funcionamento")]
+            linhas = []
+            for i, d in enumerate(despesas[:8], 1):
+                proc = bloco(d, "procedimento") or d
+                linhas.append([
+                    f"{i:02d} - {dois(v(d, 'codigoDespesa'))}",
+                    data_br(v(d, "dataExecucao")),
+                    " a ".join(x for x in [v(d, "horaInicial"),
+                                           v(d, "horaFinal")] if x),
+                    dois(v(proc, "codigoTabela")),
+                    v(proc, "codigoProcedimento"),
+                    numero(v(d, "quantidadeExecutada")),
+                    v(d, "unidadeMedida"),
+                    numero(v(d, "reducaoAcrescimo")),
+                    moeda(v(d, "valorUnitario")),
+                    moeda(v(d, "valorTotal")),
+                    v(d, "numeroAutorizacaoFuncionamento"),
+                ])
+            y = pg.grade(20, 426, colunas, linhas, 26)
+            # grade() escreve embaixo; nas despesas o valor vai em cima
+            # e a linha 17/18/20 embaixo — redesenha cobrindo com branco
+            pg.cmds.append("1 g 20 %d 802 %d re f 0 g" % (y, 426 - y))
+            ly = 426
+            for linha in linhas:
+                ly -= 26
+                cx = 20
+                for (w, _), valor in zip(colunas, linha):
+                    pg.cmds.append(f"{cx} {ly} {w} 26 re S")
+                    if valor:
+                        pg.texto(cx + 3, ly + 16,
+                                 str(valor)[:max(1, int(w / 4.4))], 7.5)
+                    cx += w
+            # segunda linha de cada despesa: 17, 18 e 20, como no exemplo
+            ly = 426
+            for d in despesas[:8]:
+                ly -= 26
+                proc = bloco(d, "procedimento") or d
+                detalhe = "   ".join(x for x in [
+                    f"17 - Registro ANVISA: {v(d, 'registroANVISA')}"
+                    if v(d, "registroANVISA") else "",
+                    f"18 - Referência do material no fabricante: "
+                    f"{v(d, 'codigoRefFabricante')}"
+                    if v(d, "codigoRefFabricante") else "",
+                    f"20 - Descrição: {v(proc, 'descricaoProcedimento')}"
+                    if v(proc, "descricaoProcedimento") else "",
+                ] if x)
+                if detalhe:
+                    pg.texto(72, ly + 4, detalhe[:150], 7.5)
+            y = 92
             for i, (rotulo, campo) in enumerate([
                     ("21 - Total de Gases Medicinais (R$)", "valorGasesMedicinais"),
                     ("22 - Total de Medicamentos (R$)", "valorMedicamentos"),
                     ("23 - Total de Materiais (R$)", "valorMateriais"),
                     ("24 - Total de OPME (R$)", "valorOPME"),
-                    ("25 - Total de Taxas e Alugueis (R$)", "valorTaxasAlugueis"),
-                    ("26 - Total de Diarias (R$)", "valorDiarias"),
+                    ("25 - Total de Taxas e Aluguéis (R$)", "valorTaxasAlugueis"),
+                    ("26 - Total de Diárias (R$)", "valorDiarias"),
                     ("27 - Total Geral (R$)", "valorTotalGeral")]):
                 pg.caixa(20 + i * 115, y, 112, 30, rotulo,
                          moeda(totais.get(campo, "")))
@@ -5289,9 +5479,11 @@ def gerar_pdf_guias(texto, caminho, indice=None):
         objetos.append(conteudo if isinstance(conteudo, bytes)
                        else conteudo.encode("iso-8859-1", "replace"))
         return len(objetos)
-    fonte = obj("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>")
+    fonte = obj("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica "
+                "/Encoding /WinAnsiEncoding >>")
     fonte_negrito = obj(
-        "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>")
+        "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold "
+        "/Encoding /WinAnsiEncoding >>")
     paginas_ids = []
     for pg in paginas:
         dados = "\n".join(pg.cmds).encode("iso-8859-1", "replace")
