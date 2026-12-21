@@ -33,7 +33,7 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 ANS = "http://www.ans.gov.br/padroes/tiss/schemas"
 ET.register_namespace("ans", ANS)
-VERSAO_PROGRAMA = "1.7.0"
+VERSAO_PROGRAMA = "1.7.1"
 VERSOES = ["4.03.00", "4.02.00", "4.01.00", "4.00.01", "3.05.00", "3.04.01", "3.03.01"]
 
 URL_RELEASES_GITHUB = ("https://api.github.com/repos/elvisshinzato/"
@@ -5910,18 +5910,30 @@ def janela(caminho_inicial=None):
         for i, aba in enumerate(abas_abertas):
             ativa = i == aba_atual[0]
             rotulo = ("● " if aba["alterado"] else "") + aba["nome"]
-            b = botao(quadro_abas, rotulo,
-                      lambda i=i: trocar_aba(i),
-                      AZUL if ativa else CARTAO,
-                      "#ffffff" if ativa else AZUL, ativa,
-                      largura_fixa=min(220, 40 + len(rotulo) * 7),
-                      altura_fixa=28)
-            b.pack(side="left", padx=(0, 2))
-            bx = botao(quadro_abas, "✕", lambda i=i: fechar_aba(i),
-                       VERMELHO if ativa else CARTAO,
-                       "#ffffff" if ativa else VERMELHO, True,
-                       largura_fixa=26, altura_fixa=28)
-            bx.pack(side="left", padx=(0, 8))
+            largura = min(240, 56 + len(rotulo) * 7)
+            canvas = tk.Canvas(quadro_abas, width=largura, height=30,
+                               bg=FUNDO, highlightthickness=0, bd=0,
+                               cursor="hand2")
+            canvas.pack(side="left", padx=(0, 3))
+            fundo = AZUL if ativa else "#dbe5f0"
+            # Aba de verdade: topo arredondado, base reta encostando
+            # no conteúdo, como aba de navegador.
+            canvas.create_polygon(
+                0, 30, 6, 8, 12, 2, largura - 12, 2, largura - 6, 8,
+                largura, 30, fill=fundo, outline=BORDA, smooth=True)
+            canvas.create_text(
+                (largura - 18) / 2, 16, text=rotulo,
+                font=("Segoe UI", 8, "bold" if ativa else "normal"),
+                fill="#ffffff" if ativa else AZUL)
+            canvas.create_text(
+                largura - 12, 15, text="✕", font=("Segoe UI", 9, "bold"),
+                fill="#ffffff" if ativa else VERMELHO)
+            def clicar(evento, i=i, largura=largura):
+                if evento.x > largura - 22:
+                    fechar_aba(i)
+                else:
+                    trocar_aba(i)
+            canvas.bind("<Button-1>", clicar)
     def guardar_aba_atual():
         if aba_atual[0] is not None and abas_abertas:
             aba = abas_abertas[aba_atual[0]]
