@@ -33,7 +33,7 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 ANS = "http://www.ans.gov.br/padroes/tiss/schemas"
 ET.register_namespace("ans", ANS)
-VERSAO_PROGRAMA = "1.7.16"
+VERSAO_PROGRAMA = "1.7.17"
 VERSOES = ["4.03.00", "4.02.00", "4.01.00", "4.00.01", "3.05.00", "3.04.01", "3.03.01"]
 
 URL_RELEASES_GITHUB = ("https://api.github.com/repos/elvisshinzato/"
@@ -5976,7 +5976,7 @@ def janela(caminho_inicial=None):
               largura_fixa=130, altura_fixa=36).pack(side="left",
                                                      padx=(8, 0))
 
-    def verificar_atualizacoes():
+    def verificar_atualizacoes(automatico=False):
         status.configure(text="Verificando atualizações no GitHub…")
 
         def consultar():
@@ -5989,6 +5989,8 @@ def janela(caminho_inicial=None):
 
         def mostrar(resultado, erro):
             if erro is not None:
+                if automatico:
+                    return
                 status.configure(
                     text="Não consegui verificar atualizações (sem "
                          "internet ou GitHub fora do ar). Tente de novo "
@@ -6000,6 +6002,8 @@ def janela(caminho_inicial=None):
                     f"pode baixar direto em:\n{URL_REPO_GITHUB}/releases")
                 return
             if resultado["estado"] == "atualizada":
+                if automatico:
+                    return
                 status.configure(
                     text=f"Você já está na versão mais nova "
                          f"({resultado['versao_atual']}).")
@@ -6031,6 +6035,8 @@ def janela(caminho_inicial=None):
     botao(barra, "⬇ Verificar atualizações", verificar_atualizacoes,
           cor_fundo="#ffffff", cor_texto=AZUL, largura_fixa=190,
           altura_fixa=28).pack(side="right", padx=(0, 6))
+    # Ao abrir, avisa sozinho se houver versão nova.
+    app.after(2500, lambda: verificar_atualizacoes(automatico=True))
     tk.Label(barra, text="Desenvolvido por DecMed   ",
              font=("Segoe UI", 8), fg="#cfe0f1", bg=AZUL).pack(side="right")
     # Conta/inscrição no cabeçalho, posição fixa à esquerda do crédito.
