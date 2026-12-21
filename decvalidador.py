@@ -33,7 +33,7 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 ANS = "http://www.ans.gov.br/padroes/tiss/schemas"
 ET.register_namespace("ans", ANS)
-VERSAO_PROGRAMA = "1.6.7"
+VERSAO_PROGRAMA = "1.6.8"
 VERSOES = ["4.03.00", "4.02.00", "4.01.00", "4.00.01", "3.05.00", "3.04.01", "3.03.01"]
 
 URL_RELEASES_GITHUB = ("https://api.github.com/repos/elvisshinzato/"
@@ -6413,13 +6413,45 @@ def janela(caminho_inicial=None):
         # Tag respeita o tipo: CNPJ (14 dígitos) vira cnpjExecutante,
         # CPF (11) cpfExecutante, outro código codigonaOperadora.
         digitos = re.sub(r"\D", "", valor)
+        def cpf_valido(d):
+            if len(d) != 11 or len(set(d)) == 1:
+                return False
+            for pos in (9, 10):
+                soma = sum(int(d[i]) * (pos + 1 - i) for i in range(pos))
+                if (soma * 10) % 11 % 10 != int(d[pos]):
+                    return False
+            return True
+        def cnpj_valido(d):
+            if len(d) != 14 or len(set(d)) == 1:
+                return False
+            for pos, pesos in ((12, [5,4,3,2,9,8,7,6,5,4,3,2]),
+                               (13, [6,5,4,3,2,9,8,7,6,5,4,3,2])):
+                soma = sum(int(d[i]) * pesos[i] for i in range(pos))
+                resto = soma % 11
+                if (0 if resto < 2 else 11 - resto) != int(d[pos]):
+                    return False
+            return True
         nova_tag = campo
         if campo in ("codigonaOperadora", "cnpjExecutante", "cpfExecutante",
                      "codigoPrestadorNaOperadora"):
             if len(digitos) == 14:
-                nova_tag = "cnpjExecutante"
+                if not cnpj_valido(digitos):
+                    messagebox.showerror(
+                        "DecValidador",
+                        f"{valor} tem 14 dígitos mas o dígito verificador "
+                        "de CNPJ não confere. Confira o número — não "
+                        "apliquei nada.")
+                    return
+                nova_tag, valor = "cnpjExecutante", digitos
             elif len(digitos) == 11:
-                nova_tag = "cpfExecutante"
+                if not cpf_valido(digitos):
+                    messagebox.showerror(
+                        "DecValidador",
+                        f"{valor} tem 11 dígitos mas o dígito verificador "
+                        "de CPF não confere. Confira o número — não "
+                        "apliquei nada.")
+                    return
+                nova_tag, valor = "cpfExecutante", digitos
             else:
                 nova_tag = "codigonaOperadora"
         linha_alvo = pr.get("linha")
