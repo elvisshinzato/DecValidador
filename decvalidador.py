@@ -33,7 +33,7 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 ANS = "http://www.ans.gov.br/padroes/tiss/schemas"
 ET.register_namespace("ans", ANS)
-VERSAO_PROGRAMA = "1.7.4"
+VERSAO_PROGRAMA = "1.7.5"
 VERSOES = ["4.03.00", "4.02.00", "4.01.00", "4.00.01", "3.05.00", "3.04.01", "3.03.01"]
 
 URL_RELEASES_GITHUB = ("https://api.github.com/repos/elvisshinzato/"
@@ -5915,8 +5915,11 @@ def janela(caminho_inicial=None):
             filho.destroy()
         for i, aba in enumerate(abas_abertas):
             ativa = i == aba_atual[0]
-            rotulo = ("● " if aba["alterado"] else "") + aba["nome"]
-            largura = min(240, 56 + len(rotulo) * 7)
+            nome_curto = aba["nome"]
+            if len(nome_curto) > 26:
+                nome_curto = nome_curto[:12] + "…" + nome_curto[-13:]
+            rotulo = ("● " if aba["alterado"] else "") + nome_curto
+            largura = min(260, 56 + len(rotulo) * 7)
             canvas = tk.Canvas(quadro_abas, width=largura, height=30,
                                bg=FUNDO, highlightthickness=0, bd=0,
                                cursor="hand2")
