@@ -33,7 +33,7 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 ANS = "http://www.ans.gov.br/padroes/tiss/schemas"
 ET.register_namespace("ans", ANS)
-VERSAO_PROGRAMA = "1.7.7"
+VERSAO_PROGRAMA = "1.7.8"
 VERSOES = ["4.03.00", "4.02.00", "4.01.00", "4.00.01", "3.05.00", "3.04.01", "3.03.01"]
 
 URL_RELEASES_GITHUB = ("https://api.github.com/repos/elvisshinzato/"
@@ -6016,9 +6016,10 @@ def janela(caminho_inicial=None):
             fundo = AZUL if ativa else "#dbe5f0"
             # Aba de verdade: topo arredondado, base reta encostando
             # no conteúdo, como aba de navegador.
-            canvas.create_polygon(
-                0, 30, 6, 8, 12, 2, largura - 12, 2, largura - 6, 8,
-                largura, 30, fill=fundo, outline=BORDA, smooth=True)
+            # Pílula arredondada comum (pedido de Elvis 20/12)
+            _gradiente(canvas, 1, 1, largura - 2, 29, 14, fundo, fundo)
+            _contorno_arredondado(canvas, 1, 1, largura - 2, 29, 14,
+                                  BORDA, 1)
             canvas.create_text(
                 (largura - 18) / 2, 16, text=rotulo,
                 font=("Segoe UI", 8, "bold" if ativa else "normal"),
