@@ -33,7 +33,7 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 ANS = "http://www.ans.gov.br/padroes/tiss/schemas"
 ET.register_namespace("ans", ANS)
-VERSAO_PROGRAMA = "1.7.14"
+VERSAO_PROGRAMA = "1.7.15"
 VERSOES = ["4.03.00", "4.02.00", "4.01.00", "4.00.01", "3.05.00", "3.04.01", "3.03.01"]
 
 URL_RELEASES_GITHUB = ("https://api.github.com/repos/elvisshinzato/"
@@ -5911,8 +5911,8 @@ def janela(caminho_inicial=None):
                  font=("Segoe UI", 9), fg=ROTULO, bg=FUNDO).grid(
                      row=1, column=0, columnspan=2, sticky="w",
                      padx=16, pady=(0, 10))
-        campos_sup = [("Nome *", "nome"), ("Empresa", "empresa"),
-                      ("Telefone/WhatsApp", "telefone"),
+        campos_sup = [("Nome *", "nome"), ("Empresa *", "empresa"),
+                      ("Telefone/WhatsApp *", "telefone"),
                       ("E-mail *", "email")]
         entradas_sup = {}
         for i, (rotulo, chave) in enumerate(campos_sup):
@@ -5943,10 +5943,12 @@ def janela(caminho_inicial=None):
             dados = {k: e.get().strip() for k, e in entradas_sup.items()}
             dados["mensagem"] = texto_sup.get("1.0", "end-1c").strip()
             dados["versao"] = VERSAO_PROGRAMA
-            if not dados["nome"] or not dados["email"] or \
-                    not dados["mensagem"]:
+            if not all(dados[k] for k in
+                       ("nome", "empresa", "telefone", "email",
+                        "mensagem")):
                 rotulo_sup.configure(
-                    text="Preencha nome, e-mail e a mensagem.",
+                    text="Preencha todos os campos: nome, empresa, "
+                         "telefone, e-mail e a mensagem.",
                     fg=VERMELHO)
                 return
             rotulo_sup.configure(text="Enviando…", fg=ROTULO)
