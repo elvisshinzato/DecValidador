@@ -33,7 +33,7 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 ANS = "http://www.ans.gov.br/padroes/tiss/schemas"
 ET.register_namespace("ans", ANS)
-VERSAO_PROGRAMA = "1.6.2"
+VERSAO_PROGRAMA = "1.6.3"
 VERSOES = ["4.03.00", "4.02.00", "4.01.00", "4.00.01", "3.05.00", "3.04.01", "3.03.01"]
 
 URL_RELEASES_GITHUB = ("https://api.github.com/repos/elvisshinzato/"
@@ -6600,7 +6600,7 @@ def janela(caminho_inicial=None):
             janela_ed = tk.Toplevel(janela_guias)
             janela_ed.title("Edição de guia")
             janela_ed.configure(bg=FUNDO)
-            janela_ed.geometry("560x640")
+            janela_ed.geometry("980x700")
             janela_ed.columnconfigure(1, weight=1)
             tk.Label(janela_ed,
                      text="Altere os dados e clique em Salvar — não "
@@ -6622,6 +6622,104 @@ def janela(caminho_inicial=None):
                 entrada.grid(row=i + 1, column=1, sticky="ew",
                              padx=(0, 14), pady=2, ipady=2)
                 entradas[campo] = entrada
+            # Itens da guia: procedimentos, materiais, medicamentos,
+            # taxas — editar código/qtd/valor/descrição ou remover.
+            itens_guia = [e for e in guia.iter()
+                          if local(e.tag) in ("procedimentoExecutado", "despesa")]
+            itens_editados = {}
+            itens_removidos = set()
+            tk.Label(janela_ed,
+                     text="Itens da guia (procedimentos, materiais, "
+                          "medicamentos e taxas)",
+                     font=("Segoe UI", 9, "bold"), fg=AZUL, bg=FUNDO,
+                     anchor="w").grid(row=0, column=2, columnspan=2,
+                                      sticky="ew", padx=14, pady=(12, 4))
+            lista_itens = tk.Listbox(janela_ed, font=("Segoe UI", 8),
+                                     height=14, relief="solid", bd=1)
+            lista_itens.grid(row=1, column=2, columnspan=2, rowspan=8,
+                             sticky="nsew", padx=14, pady=2)
+            def rotulo_item(e):
+                cd = texto_de(e, "codigoDespesa")
+                tipo_item = ({"01": "Gases", "02": "Medicamento",
+                              "03": "Material", "05": "Diária",
+                              "07": "Taxa/Aluguel", "08": "OPME"}.get(cd)
+                             if cd else "Procedimento")
+                return (f"{tipo_item} · cód. "
+                        f"{texto_de(e, 'codigoProcedimento') or '?'} · "
+                        f"qtd {texto_de(e, 'quantidadeExecutada') or '?'} · "
+                        f"R$ {texto_de(e, 'valorTotal') or '?'} · "
+                        f"{texto_de(e, 'descricaoProcedimento') or ''}")
+            for e in itens_guia:
+                lista_itens.insert("end", rotulo_item(e))
+            campos_item = [("Código do item", "codigoProcedimento"),
+                           ("Tabela", "codigoTabela"),
+                           ("Quantidade", "quantidadeExecutada"),
+                           ("Valor unitário", "valorUnitario"),
+                           ("Valor total", "valorTotal"),
+                           ("Descrição", "descricaoProcedimento")]
+            entradas_item = {}
+            for i, (rotulo, campo) in enumerate(campos_item):
+                tk.Label(janela_ed, text=rotulo,
+                         font=("Segoe UI", 8, "bold"), fg=ROTULO,
+                         bg=FUNDO, anchor="w").grid(
+                             row=9 + i, column=2, sticky="w",
+                             padx=(14, 6), pady=2)
+                entrada = tk.Entry(janela_ed, font=("Segoe UI", 9),
+                                   relief="solid", bd=1)
+                entrada.grid(row=9 + i, column=3, sticky="ew",
+                             padx=(0, 14), pady=2, ipady=2)
+                entradas_item[campo] = entrada
+            def carregar_item(_evento=None):
+                sel_i = lista_itens.curselection()
+                if not sel_i:
+                    return
+                e = itens_guia[sel_i[0]]
+                valores = itens_editados.get(sel_i[0], {})
+                for _r, campo in campos_item:
+                    entradas_item[campo].delete(0, "end")
+                    entradas_item[campo].insert(
+                        0, valores.get(campo, texto_de(e, campo) or ""))
+            lista_itens.bind("<<ListboxSelect>>", carregar_item)
+            def aplicar_item():
+                sel_i = lista_itens.curselection()
+                if not sel_i:
+                    messagebox.showinfo("DecValidador",
+                                        "Selecione um item da lista.")
+                    return
+                i = sel_i[0]
+                itens_editados[i] = {
+                    campo: entradas_item[campo].get().strip()
+                    for _r, campo in campos_item}
+                itens_removidos.discard(i)
+                lista_itens.delete(i)
+                lista_itens.insert(
+                    i, "✏ " + rotulo_item(itens_guia[i]) + " (editado)")
+                lista_itens.selection_set(i)
+            def remover_item():
+                sel_i = lista_itens.curselection()
+                if not sel_i:
+                    messagebox.showinfo("DecValidador",
+                                        "Selecione um item da lista.")
+                    return
+                i = sel_i[0]
+                itens_removidos.add(i)
+                itens_editados.pop(i, None)
+                lista_itens.delete(i)
+                lista_itens.insert(
+                    i, "🗑 " + rotulo_item(itens_guia[i]) + " (remover)")
+                lista_itens.selection_set(i)
+            quadro_itens = tk.Frame(janela_ed, bg=FUNDO)
+            quadro_itens.grid(row=15, column=2, columnspan=2, sticky="ew",
+                              padx=14, pady=6)
+            botao(quadro_itens, "Aplicar no item", aplicar_item, AZUL,
+                  "#ffffff", True, largura_fixa=150,
+                  altura_fixa=32).pack(side="left", padx=(0, 8))
+            botao(quadro_itens, "Remover item", remover_item, VERMELHO,
+                  "#ffffff", True, largura_fixa=150,
+                  altura_fixa=32).pack(side="left")
+            if itens_guia:
+                lista_itens.selection_set(0)
+                carregar_item()
             def salvar_edicao():
                 texto_atual = texto_editor()
                 padrao_guias = "|".join(TIPOS_GUIA)
@@ -6644,7 +6742,56 @@ def janela(caminho_inicial=None):
                             r"(</(?:\w+:)?" + campo + r">)",
                             lambda mm, v=valor: mm.group(1) + v + mm.group(2),
                             bloco, count=1)
+                if itens_editados or itens_removidos:
+                    contador = [0]
+                    def tratar_item(mm):
+                        i = contador[0]
+                        contador[0] += 1
+                        if i in itens_removidos:
+                            return ""
+                        trecho = mm.group(0)
+                        for campo, valor in itens_editados.get(i, {}).items():
+                            if valor and re.search(
+                                    r"<(?:\w+:)?" + campo + r"(?:\s[^>]*)?>",
+                                    trecho):
+                                trecho = re.sub(
+                                    r"(<(?:\w+:)?" + campo +
+                                    r"(?:\s[^>]*)?>)[^<]*"
+                                    r"(</(?:\w+:)?" + campo + r">)",
+                                    lambda mmm, v=valor: mmm.group(1) + v + mmm.group(2),
+                                    trecho, count=1)
+                        return trecho
+                    bloco = re.sub(
+                        r"<(?:\w+:)?(?:procedimentoExecutado|despesa)"
+                        r"(?:\s[^>]*)?>.*?"
+                        r"</(?:\w+:)?(?:procedimentoExecutado|despesa)>",
+                        tratar_item, bloco, flags=re.DOTALL)
                 novo = texto_atual[:m.start()] + bloco + texto_atual[m.end():]
+                # Totais acompanham os itens editados/removidos
+                try:
+                    root_tmp = ET.fromstring(
+                        novo.encode("iso-8859-1", "replace"))
+                    guias_tmp = [e for e in root_tmp.iter()
+                                 if local(e.tag) in TIPOS_GUIA]
+                    esperado = componentes_esperados(guias_tmp[indice])
+                    valores_tot = dict(esperado)
+                    valores_tot["valorTotalGeral"] = sum(
+                        esperado.values(), Decimal("0"))
+                    blocos_tmp = list(re.finditer(
+                        r"<(?:\w+:)?(?:" + padrao_guias + r")(?:\s[^>]*)?>.*?"
+                        r"</(?:\w+:)?(?:" + padrao_guias + r")>",
+                        novo, flags=re.DOTALL))
+                    mm = blocos_tmp[indice]
+                    bloco_tmp = mm.group(0)
+                    for campo_tot, valor_tot in valores_tot.items():
+                        bloco_tmp = re.sub(
+                            r"(<(?:\w+:)?" + campo_tot + r"(?:\s[^>]*)?>)[^<]*"
+                            r"(</(?:\w+:)?" + campo_tot + r">)",
+                            lambda mmm, v=valor_tot: mmm.group(1) + fmt_valor_xml(v) + mmm.group(2),
+                            bloco_tmp, count=1)
+                    novo = novo[:mm.start()] + bloco_tmp + novo[mm.end():]
+                except Exception:
+                    pass
                 novo, h = _recalcular_hash_texto(novo)
                 definir_texto(novo)
                 estado["alterado"] = True
