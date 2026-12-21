@@ -33,7 +33,7 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 ANS = "http://www.ans.gov.br/padroes/tiss/schemas"
 ET.register_namespace("ans", ANS)
-VERSAO_PROGRAMA = "1.7.12"
+VERSAO_PROGRAMA = "1.7.13"
 VERSOES = ["4.03.00", "4.02.00", "4.01.00", "4.00.01", "3.05.00", "3.04.01", "3.03.01"]
 
 URL_RELEASES_GITHUB = ("https://api.github.com/repos/elvisshinzato/"
@@ -7505,9 +7505,9 @@ def janela(caminho_inicial=None):
         quadro_botoes_guias = tk.Frame(janela_guias, bg=FUNDO)
         quadro_botoes_guias.grid(row=2, column=0, sticky="ew",
                                  padx=12, pady=(4, 0))
-        botao(quadro_botoes_guias, "✏ Editar guia selecionada",
+        botao(quadro_botoes_guias, "✏ Editar guia",
               editar_guia, LARANJA, "#ffffff", True,
-              largura_fixa=230, altura_fixa=36).pack(side="left", padx=(0, 8))
+              largura_fixa=170, altura_fixa=34).pack(side="left", padx=(0, 8))
         def remover_guia():
             sel = lista.selection()
             if not sel:
@@ -7547,9 +7547,9 @@ def janela(caminho_inicial=None):
             analisar_e_mostrar(
                 f"Guia {numero} removida; restam {restantes} guia(s). "
                 f"Hash recalculado: {h} (ainda não salvo)")
-        botao(quadro_botoes_guias, "🗑 Remover guia selecionada",
+        botao(quadro_botoes_guias, "🗑 Remover guia",
               remover_guia, VERMELHO, "#ffffff", True,
-              largura_fixa=250, altura_fixa=36).pack(side="left", padx=(0, 8))
+              largura_fixa=170, altura_fixa=34).pack(side="left", padx=(0, 8))
         def gerar_pdf():
             caminho = filedialog.asksaveasfilename(
                 title="Gerar PDF das guias",
@@ -7566,9 +7566,9 @@ def janela(caminho_inicial=None):
             messagebox.showinfo(
                 "DecValidador",
                 f"PDF gerado com {n} página(s):\n{caminho}")
-        botao(quadro_botoes_guias, "🖨 Gerar PDF das guias",
+        botao(quadro_botoes_guias, "🖨 PDF das guias",
               gerar_pdf, AZUL, "#ffffff", True,
-              largura_fixa=220, altura_fixa=36).pack(side="left", padx=(0, 8))
+              largura_fixa=170, altura_fixa=34).pack(side="left", padx=(0, 8))
         def imprimir_selecionada():
             sel = lista.selection()
             if not sel:
@@ -7591,9 +7591,9 @@ def janela(caminho_inicial=None):
             status.configure(
                 text=f"Preview da guia {numero} aberto — no leitor de "
                      "PDF, clique em Imprimir e escolha a impressora.")
-        botao(quadro_botoes_guias, "🖨 Imprimir guia selecionada",
+        botao(quadro_botoes_guias, "🖨 Imprimir guia",
               imprimir_selecionada, VERDE, "#ffffff", True,
-              largura_fixa=250, altura_fixa=36).pack(side="left", padx=(0, 8))
+              largura_fixa=170, altura_fixa=34).pack(side="left", padx=(0, 8))
         def imprimir_lista():
             import os, tempfile
             caminho = os.path.join(tempfile.gettempdir(),
@@ -7610,9 +7610,9 @@ def janela(caminho_inicial=None):
             status.configure(
                 text="Preview da lista de guias aberto — no leitor de "
                      "PDF, clique em Imprimir e escolha a impressora.")
-        botao(quadro_botoes_guias, "🖨 Imprimir lista de guias",
+        botao(quadro_botoes_guias, "🖨 Lista de guias",
               imprimir_lista, AZUL, "#ffffff", True,
-              largura_fixa=240, altura_fixa=36).pack(side="left")
+              largura_fixa=170, altura_fixa=34).pack(side="left")
         tk.Label(janela_guias,
                  text=f"{len(guias)} guia(s) · total {fmt_brl(total)}",
                  font=("Segoe UI", 11, "bold"), fg=AZUL, bg=FUNDO,
