@@ -33,7 +33,7 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 ANS = "http://www.ans.gov.br/padroes/tiss/schemas"
 ET.register_namespace("ans", ANS)
-VERSAO_PROGRAMA = "1.7.2"
+VERSAO_PROGRAMA = "1.7.3"
 VERSOES = ["4.03.00", "4.02.00", "4.01.00", "4.00.01", "3.05.00", "3.04.01", "3.03.01"]
 
 URL_RELEASES_GITHUB = ("https://api.github.com/repos/elvisshinzato/"
@@ -5710,35 +5710,29 @@ def janela(caminho_inicial=None):
         visual = {"estado": "normal", "habilitado": True}
 
         def desenhar():
+            # Moderno plano (referência 20/12): pílula sem gradiente,
+            # sem sombra pesada, contorno fino; hover clareia de leve.
             canvas.delete("all")
             estado_visual = visual["estado"]
-            fundo_atual = cor_fundo if visual["habilitado"] else "#94a3b8"
-            texto_atual = cor_texto if visual["habilitado"] else "#e2e8f0"
-            dx = dy = 1 if estado_visual == "pressionado" else 0
-            x1, y1 = 2 + dx, 2 + dy
-            x2, y2 = largura - 7 + dx, altura - 7 + dy
-            if estado_visual == "hover":
-                _sombra(canvas, x1, y1, x2, y2, 12, fundo_pai, 5, 0.34)
-                topo, base = _cores_gradiente(fundo_atual, clarear=0.12)
-                contorno, espessura = LARANJA, 2
-            elif estado_visual == "pressionado":
-                _sombra(canvas, x1, y1, x2, y2, 12, fundo_pai, 1, 0.22)
-                topo, base = _cores_gradiente(fundo_atual, escurecer=0.07)
-                contorno = _misturar(fundo_atual, "#000000", 0.30)
-                espessura = 1
-            else:
-                _sombra(canvas, x1, y1, x2, y2, 12, fundo_pai, 3, 0.28)
-                topo, base = _cores_gradiente(fundo_atual)
-                contorno = (BORDA if _clara(fundo_atual)
-                            else _misturar(fundo_atual, "#000000", 0.25))
-                espessura = 1
-            _gradiente(canvas, x1, y1, x2, y2, 12, topo, base)
-            _contorno_arredondado(canvas, x1, y1, x2, y2, 12,
-                                  contorno, espessura)
+            fundo_atual = cor_fundo if visual["habilitado"] else "#cbd5e1"
+            texto_atual = cor_texto if visual["habilitado"] else "#f1f5f9"
+            if estado_visual == "hover" and visual["habilitado"]:
+                fundo_atual = _misturar(fundo_atual, "#ffffff", 0.18) \
+                    if not _clara(fundo_atual) else \
+                    _misturar(fundo_atual, AZUL, 0.08)
+            if estado_visual == "pressionado" and visual["habilitado"]:
+                fundo_atual = _misturar(fundo_atual, "#000000", 0.08)
+            x1, y1, x2, y2 = 1, 1, largura - 2, altura - 2
+            raio = min(14, (y2 - y1) // 2)
+            _gradiente(canvas, x1, y1, x2, y2, raio, fundo_atual, fundo_atual)
+            _contorno_arredondado(
+                canvas, x1, y1, x2, y2, raio,
+                BORDA if _clara(fundo_atual)
+                else _misturar(fundo_atual, "#000000", 0.18), 1)
             cy = (y1 + y2) / 2 - (len(linhas_texto) - 1) * 7.5
             for linha_texto in linhas_texto:
-                _texto_com_sombra(canvas, (x1 + x2) / 2, cy,
-                                  linha_texto, fonte, texto_atual, fundo_atual)
+                canvas.create_text((x1 + x2) / 2, cy, text=linha_texto,
+                                   font=fonte, fill=texto_atual)
                 cy += 15
 
         def entrar(_evento):
