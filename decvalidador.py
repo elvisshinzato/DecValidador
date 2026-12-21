@@ -33,7 +33,7 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 ANS = "http://www.ans.gov.br/padroes/tiss/schemas"
 ET.register_namespace("ans", ANS)
-VERSAO_PROGRAMA = "1.7.6"
+VERSAO_PROGRAMA = "1.7.7"
 VERSOES = ["4.03.00", "4.02.00", "4.01.00", "4.00.01", "3.05.00", "3.04.01", "3.03.01"]
 
 URL_RELEASES_GITHUB = ("https://api.github.com/repos/elvisshinzato/"
@@ -5519,6 +5519,93 @@ def gerar_pdf_guias(texto, caminho, indice=None):
     return len(paginas)
 
 
+def gerar_pdf_lista_guias(texto, caminho, nome_arquivo=""):
+    """Lista de guias/pacientes do lote, como a tela Lista de guias:
+    ordem, tipo, número, valor, carteira e beneficiário, com total."""
+    root = ET.fromstring(texto.encode("iso-8859-1", "replace"))
+    guias = [e for e in root.iter() if local(e.tag) in TIPOS_GUIA]
+    linhas, total = [], 0.0
+    for i, guia in enumerate(guias, 1):
+        valor_txt = texto_de(guia, "valorTotalGeral") or \
+            texto_de(guia, "valorProcedimento") or ""
+        try:
+            total += float(valor_txt.replace(",", "."))
+        except ValueError:
+            pass
+        linhas.append([
+            str(i), TIPOS_GUIA[local(guia.tag)],
+            texto_de(guia, "numeroGuiaPrestador") or "",
+            valor_txt, texto_de(guia, "numeroCarteira") or "",
+            texto_de(guia, "nomeBeneficiario") or
+            "(indisponível a partir do TISS 4.00.00)"])
+    paginas_cmds = []
+    por_pagina = 32
+    for ini in range(0, max(1, len(linhas)), por_pagina):
+        cmds = ["0.6 w"]
+        def txt(x, y, s, tam=8, neg=False):
+            esc = str(s).replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
+            cmds.append(f"BT /{'F2' if neg else 'F1'} {tam} Tf {x} {y} Td ({esc}) Tj ET")
+        txt(20, 565, f"Lista de guias — {nome_arquivo}", 13, True)
+        colunas = [(45, "Ordem"), (110, "Tipo de guia"), (130, "Número da guia"),
+                   (90, "Valor total"), (170, "Número da carteira"),
+                   (257, "Beneficiário")]
+        y = 535
+        x = 20
+        for w, rotulo in colunas:
+            cmds.append(f"0.9 g {x} {y} {w} 18 re f 0 g {x} {y} {w} 18 re S")
+            txt(x + 3, y + 6, rotulo, 8, True)
+            x += w
+        for linha in linhas[ini:ini + por_pagina]:
+            y -= 15
+            x = 20
+            for (w, _), valor in zip(colunas, linha):
+                cmds.append(f"{x} {y} {w} 15 re S")
+                txt(x + 3, y + 4, str(valor)[:max(1, int(w / 4.4))], 7.5)
+                x += w
+        if ini + por_pagina >= len(linhas):
+            txt(20, y - 24, f"{len(guias)} guia(s) · total R$ "
+                f"{total:,.2f}".replace(",", "X").replace(".", ",").replace("X", "."),
+                11, True)
+        paginas_cmds.append(cmds)
+    objetos = []
+    def obj(conteudo):
+        objetos.append(conteudo if isinstance(conteudo, bytes)
+                       else conteudo.encode("iso-8859-1", "replace"))
+        return len(objetos)
+    fonte = obj("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica "
+                "/Encoding /WinAnsiEncoding >>")
+    fonte_n = obj("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold "
+                  "/Encoding /WinAnsiEncoding >>")
+    ids = []
+    for cmds in paginas_cmds:
+        dados = "\n".join(cmds).encode("iso-8859-1", "replace")
+        conteudo = obj(b"<< /Length " + str(len(dados)).encode() +
+                       b" >>\nstream\n" + dados + b"\nendstream")
+        ids.append(obj(f"<< /Type /Page /Parent 0 0 R /MediaBox [0 0 842 595] "
+                       f"/Contents {conteudo} 0 R /Resources << /Font "
+                       f"<< /F1 {fonte} 0 R /F2 {fonte_n} 0 R >> >> >>"))
+    kids = " ".join(f"{i} 0 R" for i in ids)
+    paginas_obj = obj(f"<< /Type /Pages /Kids [{kids}] /Count {len(ids)} >>")
+    for i in ids:
+        objetos[i - 1] = objetos[i - 1].replace(
+            b"/Parent 0 0 R", f"/Parent {paginas_obj} 0 R".encode())
+    catalogo = obj(f"<< /Type /Catalog /Pages {paginas_obj} 0 R >>")
+    saida = bytearray(b"%PDF-1.4\n")
+    offsets = []
+    for i, conteudo in enumerate(objetos, 1):
+        offsets.append(len(saida))
+        saida += f"{i} 0 obj\n".encode() + conteudo + b"\nendobj\n"
+    xref = len(saida)
+    saida += f"xref\n0 {len(objetos) + 1}\n0000000000 65535 f \n".encode()
+    for off in offsets:
+        saida += f"{off:010d} 00000 n \n".encode()
+    saida += (f"trailer\n<< /Size {len(objetos) + 1} /Root {catalogo} 0 R >>\n"
+              f"startxref\n{xref}\n%%EOF").encode()
+    with open(caminho, "wb") as f:
+        f.write(saida)
+    return len(paginas_cmds)
+
+
 def janela(caminho_inicial=None):
     import tkinter as tk
     from tkinter import filedialog, messagebox, ttk
@@ -7412,7 +7499,26 @@ def janela(caminho_inicial=None):
                      "PDF, clique em Imprimir e escolha a impressora.")
         botao(quadro_botoes_guias, "🖨 Imprimir guia selecionada",
               imprimir_selecionada, VERDE, "#ffffff", True,
-              largura_fixa=250, altura_fixa=36).pack(side="left")
+              largura_fixa=250, altura_fixa=36).pack(side="left", padx=(0, 8))
+        def imprimir_lista():
+            import os, tempfile
+            caminho = os.path.join(tempfile.gettempdir(),
+                                   "lista-de-guias.pdf")
+            try:
+                gerar_pdf_lista_guias(texto_editor(), caminho,
+                                      estado.get("nome") or "")
+                os.startfile(caminho)
+            except Exception as e:
+                messagebox.showerror(
+                    "DecValidador",
+                    f"Não consegui abrir o preview da lista: {e}")
+                return
+            status.configure(
+                text="Preview da lista de guias aberto — no leitor de "
+                     "PDF, clique em Imprimir e escolha a impressora.")
+        botao(quadro_botoes_guias, "🖨 Imprimir lista de guias",
+              imprimir_lista, AZUL, "#ffffff", True,
+              largura_fixa=240, altura_fixa=36).pack(side="left")
         tk.Label(janela_guias,
                  text=f"{len(guias)} guia(s) · total {fmt_brl(total)}",
                  font=("Segoe UI", 11, "bold"), fg=AZUL, bg=FUNDO,
