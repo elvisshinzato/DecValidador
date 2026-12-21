@@ -33,7 +33,7 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 ANS = "http://www.ans.gov.br/padroes/tiss/schemas"
 ET.register_namespace("ans", ANS)
-VERSAO_PROGRAMA = "1.7.8"
+VERSAO_PROGRAMA = "1.7.9"
 VERSOES = ["4.03.00", "4.02.00", "4.01.00", "4.00.01", "3.05.00", "3.04.01", "3.03.01"]
 
 URL_RELEASES_GITHUB = ("https://api.github.com/repos/elvisshinzato/"
@@ -6399,7 +6399,12 @@ def janela(caminho_inicial=None):
         quadro_valor_livre, "✔ Aplicar valor escrito",
         lambda: aplicar_valor_livre(), VERDE, "#ffffff", True,
         largura_fixa=200, altura_fixa=34)
-    botao_valor_livre.pack(anchor="w")
+    botao_valor_livre.pack(side="left")
+    botao_valor_todos = botao(
+        quadro_valor_livre, "✔ Aplicar para todos iguais",
+        lambda: aplicar_valor_livre(todos=True), LARANJA, "#ffffff", True,
+        largura_fixa=200, altura_fixa=34)
+    botao_valor_todos.pack(side="left", padx=(6, 0))
     quadro_consertos = tk.Frame(painel_dom, bg=CARTAO)
     quadro_consertos.grid(row=6, column=0, sticky="ew", padx=12, pady=(0, 10))
 
@@ -6586,7 +6591,7 @@ def janela(caminho_inicial=None):
         indice = int(sel[0])
         return estado["problemas"][indice] if indice < len(estado["problemas"]) else None
 
-    def aplicar_valor_livre():
+    def aplicar_valor_livre(todos=False):
         pr = problema_selecionado()
         valor = valor_livre.get().strip()
         if not pr or not pr.get("campo"):
@@ -6644,6 +6649,23 @@ def janela(caminho_inicial=None):
             else:
                 nova_tag = "codigonaOperadora"
         linha_alvo = pr.get("linha")
+        if todos:
+            novo, n = re.subn(
+                r"<(\w+:)?" + campo + r"(\s[^>]*)?>[^<]*</(\w+:)?" + campo + r">",
+                lambda m: f"<{m.group(1) or ''}{nova_tag}>{valor}"
+                          f"</{m.group(3) or ''}{nova_tag}>",
+                texto)
+            if not n:
+                messagebox.showerror("DecValidador",
+                                     f"Não achei {campo} no editor.")
+                return
+            novo, h = _recalcular_hash_texto(novo)
+            definir_texto(novo)
+            estado["alterado"] = True
+            analisar_e_mostrar(
+                f"{nova_tag} preenchido em {n} ocorrência(s) com {valor}. "
+                f"Hash recalculado: {h} (ainda não salvo)")
+            return
         if linha_alvo and 1 <= linha_alvo <= len(linhas):
             linhas[linha_alvo - 1] = re.sub(
                 r"<(\w+:)?" + campo + r"(\s[^>]*)?>[^<]*</(\w+:)?" + campo + r">",
