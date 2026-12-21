@@ -33,7 +33,7 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 ANS = "http://www.ans.gov.br/padroes/tiss/schemas"
 ET.register_namespace("ans", ANS)
-VERSAO_PROGRAMA = "1.7.13"
+VERSAO_PROGRAMA = "1.7.14"
 VERSOES = ["4.03.00", "4.02.00", "4.01.00", "4.00.01", "3.05.00", "3.04.01", "3.03.01"]
 
 URL_RELEASES_GITHUB = ("https://api.github.com/repos/elvisshinzato/"
@@ -5894,33 +5894,84 @@ def janela(caminho_inicial=None):
 
     # Crédito + suporte no canto direito do cabeçalho (# 20/12/2026): posição fixa, fonte pequena, sem empurrar o resto.
     def abrir_suporte():
-        email = "elvisshinzato@gmail.com"
-        assunto = f"Suporte DecValidador {VERSAO_PROGRAMA}"
-        abriu = False
-        try:
-            import os as _os
-            import urllib.parse
-            _os.startfile(
-                f"mailto:{email}?subject={urllib.parse.quote(assunto)}")
-            abriu = True
-        except Exception:
+        # Tela de suporte: nome, empresa, telefone, e-mail e a dúvida;
+        # Enviar manda para elvisshinzato@gmail.com pela função
+        # "suporte" do Supabase (pedido de Elvis 21/12/2026).
+        jan = tk.Toplevel(app)
+        jan.title("Suporte DecValidador")
+        jan.configure(bg=FUNDO)
+        jan.geometry("520x560")
+        jan.columnconfigure(1, weight=1)
+        tk.Label(jan, text="Fale com o suporte DecMed",
+                 font=("Segoe UI", 13, "bold italic"), fg=AZUL,
+                 bg=FUNDO).grid(row=0, column=0, columnspan=2,
+                                sticky="w", padx=16, pady=(14, 2))
+        tk.Label(jan, text="Preencha e clique em Enviar — a mensagem "
+                           "chega direto para a DecMed.",
+                 font=("Segoe UI", 9), fg=ROTULO, bg=FUNDO).grid(
+                     row=1, column=0, columnspan=2, sticky="w",
+                     padx=16, pady=(0, 10))
+        campos_sup = [("Nome *", "nome"), ("Empresa", "empresa"),
+                      ("Telefone/WhatsApp", "telefone"),
+                      ("E-mail *", "email")]
+        entradas_sup = {}
+        for i, (rotulo, chave) in enumerate(campos_sup):
+            tk.Label(jan, text=rotulo, font=("Segoe UI", 9, "bold"),
+                     fg=ROTULO, bg=FUNDO, anchor="w").grid(
+                         row=i + 2, column=0, sticky="w", padx=(16, 8),
+                         pady=4)
+            entrada = tk.Entry(jan, font=("Segoe UI", 10), relief="solid",
+                               bd=1)
+            entrada.grid(row=i + 2, column=1, sticky="ew",
+                         padx=(0, 16), pady=4, ipady=3)
+            entradas_sup[chave] = entrada
+        tk.Label(jan, text="Sua dúvida/mensagem *",
+                 font=("Segoe UI", 9, "bold"), fg=ROTULO, bg=FUNDO,
+                 anchor="w").grid(row=6, column=0, columnspan=2,
+                                  sticky="w", padx=16, pady=(10, 4))
+        texto_sup = tk.Text(jan, font=("Segoe UI", 10), height=8,
+                            relief="solid", bd=1, wrap="word")
+        texto_sup.grid(row=7, column=0, columnspan=2, sticky="nsew",
+                       padx=16)
+        jan.rowconfigure(7, weight=1)
+        rotulo_sup = tk.Label(jan, text="", font=("Segoe UI", 9),
+                              fg=ROTULO, bg=FUNDO, wraplength=480,
+                              justify="left")
+        rotulo_sup.grid(row=8, column=0, columnspan=2, sticky="w",
+                        padx=16, pady=(8, 0))
+        def enviar_suporte():
+            dados = {k: e.get().strip() for k, e in entradas_sup.items()}
+            dados["mensagem"] = texto_sup.get("1.0", "end-1c").strip()
+            dados["versao"] = VERSAO_PROGRAMA
+            if not dados["nome"] or not dados["email"] or \
+                    not dados["mensagem"]:
+                rotulo_sup.configure(
+                    text="Preencha nome, e-mail e a mensagem.",
+                    fg=VERMELHO)
+                return
+            rotulo_sup.configure(text="Enviando…", fg=ROTULO)
+            jan.update_idletasks()
             try:
-                import urllib.parse
-                import webbrowser
-                abriu = webbrowser.open(
-                    f"mailto:{email}?subject={urllib.parse.quote(assunto)}")
-            except Exception:
-                abriu = False
-        if not abriu:
-            # sem programa de e-mail: mostra o endereço para copiar
-            try:
-                app.clipboard_clear()
-                app.clipboard_append(email)
-            except tk.TclError:
-                pass
-            status.configure(
-                text=f"Suporte DecMed: {email} (copiado — cole no seu "
-                     f"e-mail, assunto: {assunto})")
+                _supabase_json("POST", "/functions/v1/suporte", dados)
+            except ErroConta as e:
+                rotulo_sup.configure(
+                    text=f"Não consegui enviar agora ({e}). Tente de "
+                         "novo ou escreva para "
+                         "elvisshinzato@gmail.com.", fg=VERMELHO)
+                return
+            rotulo_sup.configure(
+                text="Mensagem enviada! A DecMed responde no e-mail "
+                     "informado.", fg=VERDE)
+            status.configure(text="Mensagem de suporte enviada.")
+            jan.after(1800, jan.destroy)
+        quadro_sup = tk.Frame(jan, bg=FUNDO)
+        quadro_sup.grid(row=9, column=0, columnspan=2, sticky="w",
+                        padx=16, pady=14)
+        botao(quadro_sup, "✉ Enviar", enviar_suporte, VERDE, "#ffffff",
+              True, largura_fixa=150, altura_fixa=36).pack(side="left")
+        botao(quadro_sup, "Cancelar", jan.destroy, CARTAO, AZUL, False,
+              largura_fixa=130, altura_fixa=36).pack(side="left",
+                                                     padx=(8, 0))
 
     def verificar_atualizacoes():
         status.configure(text="Verificando atualizações no GitHub…")
