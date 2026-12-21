@@ -33,7 +33,7 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 ANS = "http://www.ans.gov.br/padroes/tiss/schemas"
 ET.register_namespace("ans", ANS)
-VERSAO_PROGRAMA = "1.7.1"
+VERSAO_PROGRAMA = "1.7.2"
 VERSOES = ["4.03.00", "4.02.00", "4.01.00", "4.00.01", "3.05.00", "3.04.01", "3.03.01"]
 
 URL_RELEASES_GITHUB = ("https://api.github.com/repos/elvisshinzato/"
@@ -5785,8 +5785,20 @@ def janela(caminho_inicial=None):
     # ---- Barra superior -------------------------------------------------
     barra = tk.Frame(app, bg=AZUL, padx=12, pady=5)
     barra.grid(row=0, column=0, sticky="ew")
+    # Logo DecValidador: escudo azul com check verde (referência do
+    # modelo moderno que Elvis gerou em 20/12/2026).
+    logo = tk.Canvas(barra, width=34, height=34, bg=AZUL,
+                     highlightthickness=0, bd=0)
+    logo.pack(side="left", padx=(0, 8))
+    logo.create_polygon(17, 2, 30, 6, 30, 16, 17, 32, 4, 16, 4, 6,
+                        fill="#ffffff", outline="#ffffff", smooth=True)
+    logo.create_polygon(17, 5, 27, 8, 27, 16, 17, 29, 7, 16, 7, 8,
+                        fill=AZUL, outline=AZUL, smooth=True)
+    logo.create_line(11, 17, 15, 21, 24, 11, fill="#2ecc71", width=4,
+                     capstyle="round", joinstyle="round")
     tk.Label(barra, text=f"DecValidador {VERSAO_PROGRAMA}",
-             font=("Segoe UI", 12, "bold"), fg="#ffffff", bg=AZUL).pack(side="left")
+             font=("Segoe UI", 13, "bold italic"), fg="#ffffff",
+             bg=AZUL).pack(side="left")
     tk.Label(barra, text="   Versão de destino:", font=("Segoe UI", 9),
              fg="#cfe0f1", bg=AZUL).pack(side="left")
     versao = ttk.Combobox(barra, values=VERSOES, state="readonly", width=11,
