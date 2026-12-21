@@ -33,7 +33,7 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 ANS = "http://www.ans.gov.br/padroes/tiss/schemas"
 ET.register_namespace("ans", ANS)
-VERSAO_PROGRAMA = "1.6.4"
+VERSAO_PROGRAMA = "1.6.5"
 VERSOES = ["4.03.00", "4.02.00", "4.01.00", "4.00.01", "3.05.00", "3.04.01", "3.03.01"]
 
 URL_RELEASES_GITHUB = ("https://api.github.com/repos/elvisshinzato/"
@@ -5273,7 +5273,7 @@ def gerar_pdf_guias(texto, caminho):
         titulo = ("GUIA DE SERVIÇO PROFISSIONAL / SERVIÇO AUXILIAR DE "
                   "DIAGNÓSTICO E TERAPIA - SP/SADT"
                   if tipo == "guiaSP-SADT" else TIPOS_GUIA[tipo].upper())
-        pg.texto(20, 565, titulo, 12, True)
+        pg.texto(20, 568, titulo, 10, True)
         pg.caixa(682, 548, 140, 28, "2 - Nº Guia no Prestador",
                  v(guia, "numeroGuiaPrestador"))
         pg.caixa(20, 518, 140, 28, "1 - Registro ANS", registro_ans)
