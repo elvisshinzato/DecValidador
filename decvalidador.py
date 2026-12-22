@@ -33,7 +33,7 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 ANS = "http://www.ans.gov.br/padroes/tiss/schemas"
 ET.register_namespace("ans", ANS)
-VERSAO_PROGRAMA = "1.7.18"
+VERSAO_PROGRAMA = "1.7.19"
 VERSOES = ["4.03.00", "4.02.00", "4.01.00", "4.00.01", "3.05.00", "3.04.01", "3.03.01"]
 
 URL_RELEASES_GITHUB = ("https://api.github.com/repos/elvisshinzato/"
@@ -6765,6 +6765,10 @@ def janela(caminho_inicial=None):
                 if dentro_executante:
                     saida.extend(bloco)
                 novo = "".join(saida)
+            if campo == "nomeContratadoSolicitante":
+                novo = re.sub(
+                    r"[ \t]*<(\w+:)?nomeContratado(\s[^>]*)?>[^<]*"
+                    r"</(\w+:)?nomeContratado>\n?", "", novo)
             if not n and not inseridos:
                 messagebox.showerror("DecValidador",
                                      f"Não achei {campo} no editor.")
