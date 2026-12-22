@@ -33,7 +33,7 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 ANS = "http://www.ans.gov.br/padroes/tiss/schemas"
 ET.register_namespace("ans", ANS)
-VERSAO_PROGRAMA = "1.7.21"
+VERSAO_PROGRAMA = "1.7.22"
 VERSOES = ["4.03.00", "4.02.00", "4.01.00", "4.00.01", "3.05.00", "3.04.01", "3.03.01"]
 
 URL_RELEASES_GITHUB = ("https://api.github.com/repos/elvisshinzato/"
@@ -6192,7 +6192,7 @@ def janela(caminho_inicial=None):
     # ---- Área principal: resumo | editor --------------------------------
     principal = tk.Frame(app, bg=FUNDO)
     principal.grid(row=3, column=0, sticky="nsew", padx=10, pady=7)
-    principal.columnconfigure(0, weight=0, minsize=300)
+    principal.columnconfigure(0, weight=0, minsize=430)
     principal.columnconfigure(1, weight=1)
     principal.rowconfigure(0, weight=1)
 
