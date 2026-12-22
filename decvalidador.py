@@ -33,7 +33,7 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 ANS = "http://www.ans.gov.br/padroes/tiss/schemas"
 ET.register_namespace("ans", ANS)
-VERSAO_PROGRAMA = "1.7.19"
+VERSAO_PROGRAMA = "1.7.20"
 VERSOES = ["4.03.00", "4.02.00", "4.01.00", "4.00.01", "3.05.00", "3.04.01", "3.03.01"]
 
 URL_RELEASES_GITHUB = ("https://api.github.com/repos/elvisshinzato/"
@@ -4695,16 +4695,19 @@ def aplicar_acao(texto, acao, versao_destino="4.03.00"):
         # Ajusta guia por guia, dentro do bloco de cada uma: fila global
         # por campo desalinhava quando uma guia não tinha o componente.
         root = ET.fromstring(texto.encode("iso-8859-1", "replace"))
-        guias = [e for e in root.iter() if local(e.tag) in TIPOS_GUIA
-                 and _filho(e, "valorTotal") is not None
-                 and len(_filho(e, "valorTotal"))]
-        esperados = [componentes_esperados(g) for g in guias]
+        guias = [e for e in root.iter() if local(e.tag) in TIPOS_GUIA]
+        esperados = [componentes_esperados(g)
+                     if _filho(g, "valorTotal") is not None
+                     and len(_filho(g, "valorTotal")) else None
+                     for g in guias]
         indice = [0]
         def ajustar_guia(m):
             if indice[0] >= len(esperados):
                 return m.group(0)
             esperado_comp = esperados[indice[0]]
             indice[0] += 1
+            if esperado_comp is None:
+                return m.group(0)
             bloco = m.group(0)
             valores = dict(esperado_comp)
             valores["valorTotalGeral"] = sum(
