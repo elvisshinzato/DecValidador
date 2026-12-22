@@ -33,7 +33,7 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 ANS = "http://www.ans.gov.br/padroes/tiss/schemas"
 ET.register_namespace("ans", ANS)
-VERSAO_PROGRAMA = "1.7.20"
+VERSAO_PROGRAMA = "1.7.21"
 VERSOES = ["4.03.00", "4.02.00", "4.01.00", "4.00.01", "3.05.00", "3.04.01", "3.03.01"]
 
 URL_RELEASES_GITHUB = ("https://api.github.com/repos/elvisshinzato/"
@@ -6306,8 +6306,8 @@ def janela(caminho_inicial=None):
     inferior = tk.Frame(app, bg=FUNDO, height=364)
     inferior.grid(row=4, column=0, sticky="ew", padx=10)
     inferior.grid_propagate(False)  # altura fixa: clicar num erro nao empurra a tela
-    inferior.columnconfigure(0, weight=1)
-    inferior.columnconfigure(1, weight=0, minsize=430)
+    inferior.columnconfigure(0, weight=0, minsize=430)
+    inferior.columnconfigure(1, weight=1)
     inferior.rowconfigure(0, weight=1)
 
     def _ajustar_altura_inferior(evento):
@@ -6320,7 +6320,7 @@ def janela(caminho_inicial=None):
             inferior.configure(height=alvo)
     app.bind("<Configure>", _ajustar_altura_inferior, add="+")
     painel_msg = cartao(inferior)
-    painel_msg.grid(row=0, column=0, sticky="nsew", padx=(0, 10))
+    painel_msg.grid(row=0, column=1, sticky="nsew")
     painel_msg.columnconfigure(0, weight=1)
     painel_msg.rowconfigure(1, weight=1)
     titulo_secao(painel_msg, "Mensagens — clique duas vezes num erro para ir à linha dele; "
@@ -6377,7 +6377,7 @@ def janela(caminho_inicial=None):
     # selecionar um erro de campo com domínio, a lista de valores aparece
     # aqui com pesquisa; clicar num valor preenche o campo na linha certa.
     painel_dom = cartao(inferior)
-    painel_dom.grid(row=0, column=1, sticky="nsew")
+    painel_dom.grid(row=0, column=0, sticky="nsew", padx=(0, 10))
     painel_dom.columnconfigure(0, weight=1)
     painel_dom.rowconfigure(0, weight=1)
     # Conteudo do painel rola por dentro (canvas + barrinha): selecionar
