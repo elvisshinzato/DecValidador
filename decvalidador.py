@@ -33,7 +33,7 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 ANS = "http://www.ans.gov.br/padroes/tiss/schemas"
 ET.register_namespace("ans", ANS)
-VERSAO_PROGRAMA = "1.7.23"
+VERSAO_PROGRAMA = "1.7.24"
 VERSOES = ["4.03.00", "4.02.00", "4.01.00", "4.00.01", "3.05.00", "3.04.01", "3.03.01"]
 
 URL_RELEASES_GITHUB = ("https://api.github.com/repos/elvisshinzato/"
@@ -3385,6 +3385,46 @@ def validar_estrutural(texto, root, versao):
                                                obrigatoriedade)
                             if esperados_nomes else "nenhum outro campo")
             consertos = []
+            # Escolha exclusiva (21/12/2026): em codigoContratado é OU
+            # CNPJ OU codigoNaOperadora, nunca os dois. Mensagem diz
+            # isso e oferece excluir uma ou outra linha.
+            if nome == "codigoContratado" and \
+                    "cnpjLocalExecutante" in nomes and \
+                    "codigoNaOperadora" in nomes:
+                for campo_excluir, rotulo_excluir in (
+                        ("cnpjLocalExecutante",
+                         "Excluir cnpjLocalExecutante e ficar com "
+                         "codigoNaOperadora"),
+                        ("codigoNaOperadora",
+                         "Excluir codigoNaOperadora e ficar com "
+                         "cnpjLocalExecutante")):
+                    el_excluir = filhos[nomes.index(campo_excluir)]
+                    consertos.append((
+                        rotulo_excluir,
+                        _acao_estrutural(
+                            op="remover", campo=campo_excluir,
+                            ocorrencia=ocorrencia[id(el_excluir)])))
+                problemas.append(problema(
+                    "erro",
+                    f"[Linha: {linha_do(filho)}]{guia_de(filho)} "
+                    "Em codigoContratado tem que ser OU "
+                    "cnpjLocalExecutante OU codigoNaOperadora — os "
+                    "dois juntos dão erro. Escolha qual linha excluir "
+                    "nos botões ao lado; nada é apagado sem o seu "
+                    "clique.",
+                    consertos[0][1], consertos[0][0], filho_nome,
+                    linha=linha_do(filho), campo=filho_nome,
+                    ocorrencia=ocorrencia[id(filho)],
+                    consertos=consertos,
+                    orientacao="É uma escolha: ou CNPJ ou código na "
+                               "operadora. Você decide qual fica.",
+                    explicacao="O bloco codigoContratado aceita uma "
+                               "identificação só: ou o CNPJ "
+                               "(cnpjLocalExecutante) ou o código na "
+                               "operadora (codigoNaOperadora). Com as "
+                               "duas linhas o arquivo é recusado. "
+                               "Exclua a que não deve ir."))
+                continue
             correspondente = CORRESPONDENTES_ESTRUTURAIS.get((nome, filho_nome))
             # So troca a tag se o campo correto existe no modelo do avo
             # nesta versao (nomeContratadoSolicitante no SP/SADT 4.x).
