@@ -33,7 +33,7 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 ANS = "http://www.ans.gov.br/padroes/tiss/schemas"
 ET.register_namespace("ans", ANS)
-VERSAO_PROGRAMA = "1.7.24"
+VERSAO_PROGRAMA = "1.7.25"
 VERSOES = ["4.03.00", "4.02.00", "4.01.00", "4.00.01", "3.05.00", "3.04.01", "3.03.01"]
 
 URL_RELEASES_GITHUB = ("https://api.github.com/repos/elvisshinzato/"
@@ -3324,6 +3324,17 @@ def validar_estrutural(texto, root, versao):
                         consertos.append((
                             f"Corrigir para {correcao}",
                             f"preencher_campo:{nome}:{ocorrencia[id(e)]}:{correcao}"))
+                    # Hora inválida (ex.: 00:00): oferecer horário
+                    # padrão, início 08:00 e fim 09:00 (1h de
+                    # diferença); só conserta se aceitar.
+                    if nome in ("horaInicial", "horaFinal"):
+                        sugerida = ("08:00:00" if nome == "horaInicial"
+                                    else "09:00:00")
+                        consertos.append((
+                            f"Usar {sugerida} "
+                            f"({'início 08:00, fim 09:00'})",
+                            f"preencher_campo:{nome}:"
+                            f"{ocorrencia[id(e)]}:{sugerida}"))
                     problemas.append(problema(
                         "erro",
                         f"[Linha: {linha_do(e)}]{guia_de(e)} O campo {nome}: "
