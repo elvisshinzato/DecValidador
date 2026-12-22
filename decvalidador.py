@@ -33,7 +33,7 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 ANS = "http://www.ans.gov.br/padroes/tiss/schemas"
 ET.register_namespace("ans", ANS)
-VERSAO_PROGRAMA = "1.7.26"
+VERSAO_PROGRAMA = "1.7.27"
 VERSOES = ["4.03.00", "4.02.00", "4.01.00", "4.00.01", "3.05.00", "3.04.01", "3.03.01"]
 
 URL_RELEASES_GITHUB = ("https://api.github.com/repos/elvisshinzato/"
@@ -504,6 +504,22 @@ DOMINIOS = {
     "regimeAtendimento": {"tabela": "Tabela 76 - Regime de atendimento", "valores": {
         "01": "Ambulatorial", "02": "Domiciliar", "03": "Internação",
         "04": "Pronto-socorro", "05": "TELESSAÚDE"}},
+    "conselho": {"tabela": "Tabela 26 - Conselho Profissional", "valores": {
+        "01": "Conselho Regional de Serviço Social (CRESS)",
+        "02": "Conselho Regional de Enfermagem (COREN)",
+        "03": "Conselho Regional de Farmácia (CRF)",
+        "04": "Conselho Regional de Fonoaudiologia (CREFONO)",
+        "05": "Conselho Regional de Fisioterapia e Terapia Ocupacional (CREFITO)",
+        "06": "Conselho Regional de Medicina (CRM)",
+        "07": "Conselho Regional de Nutrição (CRN)",
+        "08": "Conselho Regional de Odontologia (CRO)",
+        "09": "Conselho Regional de Psicologia (CRP)",
+        "10": "Outros Conselhos",
+        "11": "Conselho Regional de Biologia (CRBio)",
+        "12": "Conselho Regional de Biomedicina (CRBM)",
+        "13": "Conselho Regional de Educação Física (CREF)",
+        "14": "Conselho Regional de Medicina Veterinária (CRMV)",
+        "15": "Conselho Regional de Técnicos em Radiologia (CRTR)"}},
     "conselhoProfissional": {"tabela": "Tabela 26 - Conselho Profissional", "valores": {
         "01": "Conselho Regional de Serviço Social (CRESS)",
         "02": "Conselho Regional de Enfermagem (COREN)",
