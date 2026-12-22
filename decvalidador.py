@@ -33,7 +33,7 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 ANS = "http://www.ans.gov.br/padroes/tiss/schemas"
 ET.register_namespace("ans", ANS)
-VERSAO_PROGRAMA = "1.7.28"
+VERSAO_PROGRAMA = "1.7.29"
 VERSOES = ["4.03.00", "4.02.00", "4.01.00", "4.00.01", "3.05.00", "3.04.01", "3.03.01"]
 
 URL_RELEASES_GITHUB = ("https://api.github.com/repos/elvisshinzato/"
@@ -562,6 +562,13 @@ DOMINIOS = {
             "5": "Beneficiário em coleta domiciliar",
             "6": "Material para exames enviado ao prestador por terceiros",
             "7": "Beneficiário não possui celular"}},
+    "grauParticipacao": {"tabela": "Tabela 35 - Grau de Participação", "valores": {
+        "00": "Cirurgião", "01": "Primeiro Auxiliar", "02": "Segundo Auxiliar",
+        "03": "Terceiro Auxiliar", "04": "Quarto Auxiliar",
+        "05": "Instrumentador", "06": "Anestesista",
+        "07": "Auxiliar de Anestesista", "08": "Consultor",
+        "09": "Perfusionista", "10": "Pediatra na sala de parto",
+        "11": "Auxiliar SADT", "12": "Clínico", "13": "Intensivista"}},
     "grauPart": {"tabela": "Tabela 35 - Grau de Participação", "valores": {
         "00": "Cirurgião", "01": "Primeiro Auxiliar", "02": "Segundo Auxiliar",
         "03": "Terceiro Auxiliar", "04": "Quarto Auxiliar",
