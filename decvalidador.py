@@ -33,7 +33,7 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 ANS = "http://www.ans.gov.br/padroes/tiss/schemas"
 ET.register_namespace("ans", ANS)
-VERSAO_PROGRAMA = "1.7.27"
+VERSAO_PROGRAMA = "1.7.28"
 VERSOES = ["4.03.00", "4.02.00", "4.01.00", "4.00.01", "3.05.00", "3.04.01", "3.03.01"]
 
 URL_RELEASES_GITHUB = ("https://api.github.com/repos/elvisshinzato/"
@@ -7076,10 +7076,15 @@ def janela(caminho_inicial=None):
             return
         mensagens.selection_set(item)
         mensagens.focus(item)
-        pr = problema_selecionado()
+        # Direto pelo item clicado (21/12/2026): a seleção ainda
+        # mudava depois do clique e o corrigir agia na linha errada
+        # ou em nenhuma. Agora age igual ao Corrigir selecionado.
+        pr = (estado["problemas"][int(item)]
+              if item.isdigit()
+              and int(item) < len(estado["problemas"]) else None)
         if pr and pr["acao"]:
             status.configure(text="Corrigindo: " + (pr["rotulo_acao"] or ""))
-            app.after(50, corrigir_selecionado)
+            corrigir_selecionado()
         elif pr:
             status.configure(
                 text="Este item não tem correção automática: corrija "
