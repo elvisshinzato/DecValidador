@@ -33,7 +33,7 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 ANS = "http://www.ans.gov.br/padroes/tiss/schemas"
 ET.register_namespace("ans", ANS)
-VERSAO_PROGRAMA = "1.7.22"
+VERSAO_PROGRAMA = "1.7.23"
 VERSOES = ["4.03.00", "4.02.00", "4.01.00", "4.00.01", "3.05.00", "3.04.01", "3.03.01"]
 
 URL_RELEASES_GITHUB = ("https://api.github.com/repos/elvisshinzato/"
@@ -5765,14 +5765,15 @@ def janela(caminho_inicial=None):
         canvas.create_text(cx, cy, text=texto, font=fonte, fill=cor_texto)
 
     def botao(pai, texto, comando, cor_fundo=CARTAO, cor_texto=AZUL, negrito=False,
-              largura_max=None, largura_fixa=None, altura_fixa=None):
+              largura_max=None, largura_fixa=None, altura_fixa=None,
+              fonte_tamanho=10):
         """Botão moderno desenhado em canvas (o Button do tkinter é sempre
         retangular): cantos arredondados, gradiente vertical, sombra suave
         e letras com sombreamento. Ao passar o mouse clareia e a sombra
         cresce; ao clicar, "pressiona" (desce 1px e a sombra encolhe) e o
         comando roda ao soltar o mouse dentro do botão."""
         import tkinter.font as tkfont
-        fonte = tkfont.Font(family="Segoe UI", size=10,
+        fonte = tkfont.Font(family="Segoe UI", size=fonte_tamanho,
                             weight="bold" if negrito else "normal")
 
         def quebrar(rotulo, largura):
@@ -6443,13 +6444,13 @@ def janela(caminho_inicial=None):
     botao_dom = botao(quadro_botoes_dom,
                       "✔ Preencher com o valor escolhido",
                       lambda: aplicar_valor_dominio(), LARANJA, "#ffffff",
-                      True, largura_fixa=190, altura_fixa=44)
+                      True, largura_fixa=175, altura_fixa=36, fonte_tamanho=8)
     botao_dom.grid(row=0, column=0, padx=(0, 4))
     botao_dom_todos = botao(quadro_botoes_dom,
                             "✔ Preencher para todos (0)",
                             lambda: aplicar_valor_dominio(todos=True),
                             LARANJA, "#ffffff", True,
-                            largura_fixa=190, altura_fixa=44)
+                            largura_fixa=175, altura_fixa=36, fonte_tamanho=8)
     botao_dom_todos.grid(row=0, column=1, padx=(4, 0))
     for _b in (botao_dom, botao_dom_todos):
         _b.bind("<MouseWheel>", _rolar_painel_dom)
@@ -6469,12 +6470,12 @@ def janela(caminho_inicial=None):
     botao_valor_livre = botao(
         quadro_valor_livre, "✔ Aplicar valor escrito",
         lambda: aplicar_valor_livre(), VERDE, "#ffffff", True,
-        largura_fixa=200, altura_fixa=34)
+        largura_fixa=175, altura_fixa=30, fonte_tamanho=8)
     botao_valor_livre.pack(side="left")
     botao_valor_todos = botao(
         quadro_valor_livre, "✔ Aplicar para todos iguais",
         lambda: aplicar_valor_livre(todos=True), LARANJA, "#ffffff", True,
-        largura_fixa=200, altura_fixa=34)
+        largura_fixa=175, altura_fixa=30, fonte_tamanho=8)
     botao_valor_todos.pack(side="left", padx=(6, 0))
     quadro_consertos = tk.Frame(painel_dom, bg=CARTAO)
     quadro_consertos.grid(row=6, column=0, sticky="ew", padx=12, pady=(0, 10))
